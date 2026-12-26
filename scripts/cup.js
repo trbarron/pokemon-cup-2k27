@@ -24,6 +24,7 @@ async function main() {
   const show = table => {
     console.log(`${cup.name}: ${table.played} of ${table.total} games${table.complete ? '' : ' (provisional)'}`);
     console.table(table.rows.map(r => ({ rank: r.rank, name: r.name, 'win %': (100 * r.winRate).toFixed(1), wins: r.wins, losses: r.losses, ties: r.ties, 'bad choices': r.badChoices, timeouts: r.timeouts })));
+    if (table.complete && table.playoff.length) console.log(`Tied for first after the head-to-head games: ${table.playoff.join(', ')}. They need a playoff.`);
   };
   if (command === 'check') {
     const play = await cupPlayer(cup, { container });

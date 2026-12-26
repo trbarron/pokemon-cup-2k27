@@ -1,6 +1,4 @@
-# Pokémon Cup 2k27 rules (draft)
-
-These rules are a draft. Before you change a rule, compare the change with the [trial results](docs/trials.md).
+# Pokémon Cup 2k27 rules
 
 ## Your entry
 
@@ -8,6 +6,8 @@ An entry has two parts:
 
 - **A squad.** Select six different Pokémon from the [species pool](docs/species-pool.md). Select all the moves, items, abilities, natures and EVs. Send the squad as a Showdown text export. Refer to [the example](squads/example.txt).
 - **A bot.** Send one Python file. Refer to [how to write a bot](docs/writing-a-bot.md).
+
+Each person can have one entry. You can replace it until the last day for entries.
 
 You can use a starter squad with your bot. The sets in the species pool are defaults for the house bots. You do not have to use them.
 
@@ -27,10 +27,12 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 ## Cup score
 
-- Each entry plays each other entry the same number of times. The plan is two games for each pairing. Each entry is side 0 in one of them.
+- Each entry plays each other entry the same number of times. Each pairing plays 10 games. Each entry is side 0 in five of them.
 - Your bot always uses your squad.
 - A win is one point. A tie is half a point.
 - The entry with the highest win rate wins the cup.
+- If entries are equal in first place, the games between them decide the winner.
+- If they are still equal, they play 10 more games.
 
 ## Bot rules
 

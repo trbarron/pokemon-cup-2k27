@@ -30,6 +30,17 @@ test('standings count ties as half and share ranks', () => {
   rec.delete('0-1-0');
   assert.throws(() => publish('/dev/null', {}, standings(['Ann1', 'Bob1', 'Cat1'], games, rec)), /Only 5 of 6/);
 });
+test('games between tied entries decide first place, then a playoff', () => {
+  const games = schedule(3, 2), z = { bad: [0, 0], timeouts: [0, 0] }, names = ['Ann1', 'Bob1', 'Cat1'];
+  // `win` gives the winning entry for each game.
+  const table = win => standings(names, games, new Map(games.map(g => [g.id, { id: g.id, winner: win[g.id] === null ? null : g.sides.indexOf(win[g.id]), ...z }])));
+  // Ann and Bob both have 3 of 4, and split the games between them.
+  const split = table({ '0-1-0': 0, '0-1-1': 1, '0-2-0': 0, '0-2-1': 0, '1-2-0': 1, '1-2-1': 1 });
+  assert.deepEqual([split.playoff, split.rows.map(r => r.rank)], [['Ann1', 'Bob1'], [1, 1, 3]]);
+  // Ann and Bob both have 2.5 of 4, and Bob took 1.5 of the 2 games between them.
+  const decided = table({ '0-1-0': 1, '0-1-1': null, '0-2-0': 0, '0-2-1': 0, '1-2-0': 1, '1-2-1': 2 });
+  assert.deepEqual([decided.playoff, decided.rows.map(r => [r.name, r.winRate, r.rank])], [[], [['Bob1', 0.625, 1], ['Ann1', 0.625, 2], ['Cat1', 0.25, 3]]]);
+});
 test('bad settings are all reported together', () => {
   const d = cupDir({ gamesPerPairing: 3, models: {}, entries: [entry('x'), entry('Same', '../../etc/passwd'), entry('same', 'random', 'Nowhere')] });
   assert.throws(() => loadCup(d), err => ['even number', '3 to 24', 'no bot called', 'used twice', 'no squad called', 'maxSpendUsd'].every(s => err.message.includes(s)));

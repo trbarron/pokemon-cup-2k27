@@ -146,7 +146,10 @@ export async function runGames({ games, ledger, play, workers = 1, onEvent = () 
   if (halted) throw halted;
 }
 
-/** Ranks entries by win rate. A tie is half a win each. Equal win rates share a rank. */
+/**
+ * Ranks entries by win rate. A tie is half a win each. Equal win rates share a rank, except for first
+ * place: there, the games between the tied entries decide. `playoff` lists any that are still tied.
+ */
 export function standings(names, games, records) {
   const rows = names.map(name => ({ name, games: 0, wins: 0, losses: 0, ties: 0, winRate: 0, badChoices: 0, timeouts: 0, against: {} }));
   let played = 0;
@@ -166,12 +169,23 @@ export function standings(names, games, records) {
   }
   for (const r of rows) r.winRate = r.games ? (r.wins + r.ties / 2) / r.games : 0;
   rows.sort((a, b) => b.winRate - a.winRate || (a.name < b.name ? -1 : 1));
-  rows.forEach((r, i) => { r.rank = i && rows[i - 1].winRate === r.winRate ? rows[i - 1].rank : i + 1; });
-  return { complete: played === games.length, played, total: games.length, rows };
+  const top = rows.filter(r => r.games && r.winRate === rows[0].winRate);
+  const among = r => top.reduce((s, foe) => s + (r.against[foe.name]?.points ?? 0), 0);
+  if (top.length > 1) {
+    const points = new Map(top.map(r => [r, among(r)]));
+    top.sort((a, b) => points.get(b) - points.get(a) || (a.name < b.name ? -1 : 1));
+    rows.splice(0, top.length, ...top);
+  }
+  const playoff = top.length > 1 ? top.filter(r => among(r) === among(top[0])).map(r => r.name) : [];
+  rows.forEach((r, i) => {
+    const level = i && rows[i - 1].winRate === r.winRate && (i >= top.length || among(rows[i - 1]) === among(r));
+    r.rank = level ? rows[i - 1].rank : i + 1;
+  });
+  return { complete: played === games.length, played, total: games.length, rows, playoff: playoff.length > 1 ? playoff : [] };
 }
 /** Writes standings.json, and only for a finished cup. */
 export function publish(path, cup, table) {
   if (!table.complete) throw new Error(`Only ${table.played} of ${table.total} games are finished`);
-  writeFileSync(path, JSON.stringify({ cup: cup.name, gamesPerPairing: cup.gamesPerPairing, entries: table.rows.map(r => ({ ...r, author: cup.entries.find(e => e.name === r.name).author })) }, null, 1) + '\n');
+  writeFileSync(path, JSON.stringify({ cup: cup.name, gamesPerPairing: cup.gamesPerPairing, playoff: table.playoff, entries: table.rows.map(r => ({ ...r, author: cup.entries.find(e => e.name === r.name).author })) }, null, 1) + '\n');
 }
 export const cupPaths = dir => ({ results: join(dir, 'results.jsonl'), lock: join(dir, 'cup.lock'), standings: join(dir, 'standings.json') });

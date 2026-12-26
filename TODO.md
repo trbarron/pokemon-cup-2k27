@@ -30,19 +30,9 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Files:** `src/models.js`, `RULES.md`
 - **Complete when:** The limits and the `effort` setting are correct, and `RULES.md` gives the measured cost.
 
-### 3. Complete the rules
-- **Status:** open. **Tyler decides.**
-- Permission to replace an entry before the last day.
-- The number of games for each pairing. The plan is two. With 10 entries, each entry then plays only 18 games. Luck has a large effect on 18 games.
-- The method to separate two entries with the same win rate.
-- The maximum number of entries for each person.
-
 ### 4. Make the entry form
-- **Status:** open. Complete item 3 first.
-- **Work:** Change a copy of the Camel Up form on tylerbarron.com. The form must accept a bot file and a squad. The website must not run the code.
-- **Files:** The website repository
-- **CAUTION:** A bot can be 512 KB. The Camel Up form sends all the code in an Amazon SNS message, and the limit for a message is 256 KB. Send only a notice. Make sure that the storage accepts 512 KB.
-- **Complete when:** A test entry goes from the form to a cup folder, and `npm run cup -- check` accepts it.
+- **Status:** in progress: Claude (with Tyler), 2026-12-26. The work is in [pull request 271](https://github.com/trbarron/tylerbarron-dot-com/pull/271) of the website.
+- **Work that remains:** Tyler runs the mail setup script and merges the pull request. Then send a test entry on the live site and make sure that the alert arrives.
 
 ## Improvements
 
@@ -82,3 +72,4 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - 2026-12-26: Item 10, checks on GitHub for each push
 - 2026-12-26: Item 11, MIT licence. The last day for entries is February 14, 2027
 - 2026-12-26: Item 6, strong sets and squads. We recommend no bans. Each strong squad that we tested has a counter
+- 2026-12-26: Item 3, final rules. The standings show who needs a playoff
