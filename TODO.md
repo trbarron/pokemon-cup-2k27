@@ -54,17 +54,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Files:** `scripts/cup.js`, new `src/show/`
 - **Complete when:** A person can watch the full example cup without the terminal.
 
-### 6. Find squads that are too strong
-- **Status:** in progress: Claude (with Tyler), 2026-12-26
-- **Reason:** The trials use one default set for each species. A good player can find better sets.
-- **Work:** Test these sets against many different squads:
-  - Azumarill with Belly Drum
-  - Charizard with Belly Drum, and with Swords Dance
-  - Venusaur with Sleep Powder and Swords Dance
-  - The best sets for Kangaskhan
-- **Files:** `docs/trials.md`
-- **Complete when:** Each set has a recommendation from a minimum of 1,000 games.
-
 ### 7. Make a stronger house bot
 - **Status:** open
 - **Reason:** Search Sage is only a little better than Heuristic Hank.
@@ -92,3 +81,4 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - 2026-12-26: Item 1, containers for bots. They add about 0.3 seconds to each game. Tests make sure that a bot cannot escape
 - 2026-12-26: Item 10, checks on GitHub for each push
 - 2026-12-26: Item 11, MIT licence. The last day for entries is February 14, 2027
+- 2026-12-26: Item 6, strong sets and squads. We recommend no bans. Each strong squad that we tested has a counter

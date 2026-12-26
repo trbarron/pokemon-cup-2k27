@@ -60,6 +60,7 @@ export function makeScorer(view) {
       case 'wish': return 26 * (1 - hp(me)) + 2;
       case 'calmmind': return setup('spa');
       case 'swordsdance': case 'dragondance': case 'bulkup': return setup('atk');
+      case 'bellydrum': return (me.boosts.atk ?? 0) < 3 && hp(me) > 0.55 && threat(me) < hp(me) - 0.5 ? 60 : -20; // costs half of max HP
       case 'spikes': return view.spikes.foe >= 3 || view.foe.filter(p => !p.fainted && !p.active && p.brought !== false).length === 0 ? -20 : 20 - 7 * view.spikes.foe - (danger > 1 ? 10 : 0);
       case 'sunnyday': return view.weather === 'sunnyday' ? -20 : knownMoves(me).includes('solarbeam') ? 12 : 4;
       default: return 2;

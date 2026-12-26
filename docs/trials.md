@@ -63,6 +63,39 @@ These win rates are from Heuristic Hank against Max Damage Max. They do not incl
 | Johto | 50% |
 | Control | 43% |
 
+## Strong sets
+
+We tested sets that looked too strong. Heuristic Hank played each set in 1,200 games. It also played the default set with the same partners and seeds.
+
+| Set | Win rate | Default set |
+|---|---|---|
+| Azumarill, Belly Drum with Leftovers | 43% | 55% |
+| Azumarill, Belly Drum with Sitrus Berry | 45% | 56% |
+| Charizard, Belly Drum | 51% | 57% |
+| Charizard, Swords Dance | 47% | 53% |
+| Venusaur, Sleep Powder and Swords Dance with Earthquake | 48% | 51% |
+| Kangaskhan, Fake Out with Silk Scarf | 58% | 64% |
+| Kangaskhan, Rest with Leftovers | 60% | 66% |
+
+None of these sets is better than the default set. A better bot can possibly use them better than Heuristic Hank.
+
+## Strong squads
+
+A script changed one species at a time and kept each change that won more games. Then the squads played 600 games against new random squads.
+
+| Squad | Win rate |
+|---|---|
+| A: Electrode, Blastoise, Meditite, Charizard, Quagsire, Kangaskhan | 84% |
+| B: Lanturn, Electabuzz, Raichu, Venomoth, Blastoise, Primeape | 81% |
+| C: Quagsire, Dewgong, Lanturn, Meditite, Omastar, Kangaskhan | 83% |
+| D: Hypno, Mr. Mime, Blastoise, Minun, Charizard, Primeape | 75% |
+
+- A good squad has a large advantage against a random squad.
+- No squad is the best against all the others. B wins 59% against A, A wins 55% against C, and C wins 64% against B. Each result is from 150 games.
+- The script also looked for a counter to A, B and C. It found one for each. The counters won from 77% to 91% of 600 games.
+
+**Recommendation:** Do not ban a species. Examine Kangaskhan again when real entries arrive. It has the highest win rate, and two of the four strong squads use it.
+
 ## Limits of these results
 
 - Each species has only one default set. The results measure the set and the species together.
@@ -74,4 +107,11 @@ These win rates are from Heuristic Hank against Max Damage Max. They do not incl
 
 The first prototype used double battles with six Pokémon on each side. Heuristic Hank won 57% of the games against Max Damage Max with starter squads. With random squads, it won 64%. The code and the results are in `archive/doubles-prototype.tar.gz`.
 
-`scripts/run-all.sh` plays the main trials again.
+## Scripts
+
+| Script | Result |
+|---|---|
+| `scripts/run-all.sh` | Plays the main trials again |
+| `node scripts/set-trial.js squads/strong/sets.txt heuristic 1200` | Plays the strong sets again |
+| `node scripts/squad-search.js heuristic 90 11` | Makes a strong squad |
+| `node scripts/squad-search.js heuristic 24 31 "<six names>"` | Finds a counter to a squad |

@@ -1,0 +1,62 @@
+Azumarill @ Leftovers
+Ability: Huge Power
+EVs: 252 HP / 252 Atk / 4 Spe
+Adamant Nature
+- Belly Drum
+- Return
+- Brick Break
+- Surf
+
+Azumarill @ Sitrus Berry
+Ability: Huge Power
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Belly Drum
+- Double-Edge
+- Brick Break
+- Hydro Pump
+
+Charizard @ Salac Berry
+Ability: Blaze
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Belly Drum
+- Aerial Ace
+- Earthquake
+- Rock Slide
+
+Charizard @ Leftovers
+Ability: Blaze
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Swords Dance
+- Aerial Ace
+- Earthquake
+- Rock Slide
+
+Venusaur @ Leftovers
+Ability: Overgrow
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Sleep Powder
+- Swords Dance
+- Sludge Bomb
+- Earthquake
+
+Kangaskhan @ Silk Scarf
+Ability: Early Bird
+EVs: 252 HP / 252 Atk / 4 Spe
+Adamant Nature
+- Return
+- Earthquake
+- Shadow Ball
+- Fake Out
+
+Kangaskhan @ Leftovers
+Ability: Early Bird
+EVs: 252 HP / 252 Atk / 4 SpD
+Adamant Nature
+- Body Slam
+- Earthquake
+- Shadow Ball
+- Rest
