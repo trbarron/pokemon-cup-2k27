@@ -100,12 +100,13 @@ class Loop:
 
     def tlc(self, spec_dir, module, cfg):
         meta = tempfile.mkdtemp(dir=self.scratch)
-        out = subprocess.run([self.java, "-XX:+UseSerialGC", "-Xmx1g", "-cp", JAR, "tlc2.TLC", "-workers", "1", "-config", cfg + ".cfg",
+        # TLC unpacks its library modules into the temporary folder, so parallel runs must not share one.
+        out = subprocess.run([self.java, "-XX:+UseSerialGC", "-Xmx1g", f"-Djava.io.tmpdir={meta}", "-cp", JAR, "tlc2.TLC", "-workers", "1", "-config", cfg + ".cfg",
                               "-metadir", meta, module + ".tla"], cwd=spec_dir, capture_output=True, text=True).stdout
         if "Model checking completed. No error has been found." in out:
             return "pass", f"{distinct_states(out)} states", out
         if "Parsing or semantic analysis failed" in out or "Could not find or load main class" in out:
-            return "error", "TLC could not run the spec", out
+            return "error", "TLC could not run the spec: " + " ".join(re.findall(r"^\*\*\*.*|^Could not.*|.*[Ee]rror.*", out, re.M))[:300], out
         # Only a real violation counts as a catch. Anything else is a broken check.
         found = re.search(r"[Ii]nvariant (\w+) is violated|The invariant of (\w+) is equal to FALSE|Action property (\w+) is violated|Temporal properties were violated|Deadlock reached", out)
         if found:
@@ -172,7 +173,7 @@ class Loop:
             got, detail, out = self.replay(spec, d, states)
         else:
             got, detail, out = self.tlc(d, spec, check)
-        self.note(f"spec bug:{name}", got == "fail", f"caught by {check}: {detail}" if got == "fail" else f"NOT CAUGHT ({got})", out)
+        self.note(f"spec bug:{name}", got == "fail", f"caught by {check}: {detail}" if got == "fail" else f"NOT CAUGHT ({got}): {detail}", out)
 
     def code_bug(self, name, spec, path, old, new):
         root = tempfile.mkdtemp(dir=self.scratch)
@@ -188,7 +189,7 @@ class Loop:
         d = self.spec_copy()
         states, summary = self.record_traces(spec, root, d, 40)
         got, detail, out = ("fail", summary, "") if states is None else self.replay(spec, d, states)
-        self.note(f"code bug:{name}", got == "fail", f"caught: {detail}" if got == "fail" else f"NOT CAUGHT ({got})", out)
+        self.note(f"code bug:{name}", got == "fail", f"caught: {detail}" if got == "fail" else f"NOT CAUGHT ({got}): {detail}", out)
 
     def stage(self, title, jobs):  # each job uses about one core
         print(f"== {title}")
