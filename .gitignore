@@ -4,6 +4,7 @@ results/*.jsonl
 cups/*/results.jsonl
 cups/*/cup.lock
 cups/*/standings.json
+cups/*/show.html
 verify/.tools/
 __pycache__/
 *.log

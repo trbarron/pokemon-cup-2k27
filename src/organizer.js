@@ -188,4 +188,4 @@ export function publish(path, cup, table) {
   if (!table.complete) throw new Error(`Only ${table.played} of ${table.total} games are finished`);
   writeFileSync(path, JSON.stringify({ cup: cup.name, gamesPerPairing: cup.gamesPerPairing, playoff: table.playoff, entries: table.rows.map(r => ({ ...r, author: cup.entries.find(e => e.name === r.name).author })) }, null, 1) + '\n');
 }
-export const cupPaths = dir => ({ results: join(dir, 'results.jsonl'), lock: join(dir, 'cup.lock'), standings: join(dir, 'standings.json') });
+export const cupPaths = dir => ({ results: join(dir, 'results.jsonl'), lock: join(dir, 'cup.lock'), standings: join(dir, 'standings.json'), show: join(dir, 'show.html') });

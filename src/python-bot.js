@@ -148,6 +148,7 @@ export async function pythonBot(path, { limit = MOVE_LIMIT_S, output = 'ignore',
           if (worker.dead) { worker = new Worker(path, { limit, output, container }); await worker.ready(); }
           worker.desk = new Desk(view, sandbox);
           worker.models = models;
+          models.turn = view.turn; // for the show
           const { legal, ...rest } = view;
           const id = ++turn;
           worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions: actionsOf(view) } });

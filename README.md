@@ -34,6 +34,7 @@ To run a cup with Python bots, you must also have Docker.
 | `npm run squad -- squads/example.txt` | Checks a squad |
 | `npm run play -- heuristic squads/example.txt maxdamage Kanto 20` | Plays two bots against each other |
 | `npm run cup -- run cups/example 3` | Plays a small cup with 3 workers |
+| `npm run cup -- show cups/example` | Makes a page that plays the full cup |
 | `npm run trials -- ladder heuristic maxdamage 5 3` | Plays a trial with 3 workers |
 | `npm run verify` | Checks the engine and the organizer with TLA+ |
 | `npm run docs` | Checks the documents |
@@ -57,6 +58,7 @@ The house bots do not use models. The same view always gives the same decision.
 | `src/pool.js`, `src/sets.js` | Species pool, default sets and starter squads |
 | `src/engine.js` | Match engine, views, legal choices and simulator |
 | `src/organizer.js`, `src/cup-player.js`, `scripts/cup.js` | Schedule, results file, standings and the `cup` command |
+| `src/show/` | Makes the page that plays a cup |
 | `src/models.js` | Model calls, limits and saved answers |
 | `src/python-bot.js` | Runs each Python bot in its own process |
 | `src/container.js` | Runs a Python bot in a container |

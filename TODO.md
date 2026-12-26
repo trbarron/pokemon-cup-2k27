@@ -36,14 +36,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 ## Improvements
 
-### 5. Make the cup easy to watch
-- **Status:** in progress: Claude (with Tyler), 2026-12-26
-- **Reason:** We want to record or stream the cup if people are interested.
-- **Work:** Make a replay from the log of a game. Show the names and the picks. Find a sequence of games that keeps the winner unknown for a long time.
-- **Help:** `npm run cup -- replay` saves the Showdown log. `playMatch({ onEvent })` reports each step.
-- **Files:** `scripts/cup.js`, new `src/show/`
-- **Complete when:** A person can watch the full example cup without the terminal.
-
 ### 7. Make a stronger house bot
 - **Status:** in progress: Gemini (with Tyler), 2026-12-26
 - **Reason:** Search Sage is only a little better than Heuristic Hank.
@@ -73,3 +65,4 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - 2026-12-26: Item 11, MIT licence. The last day for entries is February 14, 2027
 - 2026-12-26: Item 6, strong sets and squads. We recommend no bans. Each strong squad that we tested has a counter
 - 2026-12-26: Item 3, final rules. The standings show who needs a playoff
+- 2026-12-26: Item 5, `npm run cup -- show`. One HTML file plays the full cup, with battles, standings and the winner

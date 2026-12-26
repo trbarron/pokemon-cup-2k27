@@ -49,6 +49,34 @@ Use the same option each time for one cup. The organizer does not mix the two ty
 | `npm run cup -- standings cups/example` | Shows the current standings |
 | `npm run cup -- replay cups/example 0-1-0` | Replays one game and saves the Showdown log |
 
+## Show the cup
+
+This command makes one HTML file that plays the full cup:
+
+```sh
+npm run cup -- show cups/example 2
+```
+
+1. Open `show.html` in the cup folder with a browser.
+2. Select "Full screen".
+3. Start your recording or your stream.
+4. Select "Start".
+
+The file needs no network. You can also send it to other people.
+
+- The last number in the command is the number of full battles in each round. The other games show only a result.
+- The command changes the sequence of the games. This keeps the winner unknown for a long time. It does not change a result.
+- Each round has all the pairings one time. Thus the standings are fair after each round.
+- The example cup has 60 games. It takes about 25 minutes at normal speed.
+- The controls go away when you do not move the pointer.
+
+| Key | Result |
+|---|---|
+| Space | Starts or stops the show |
+| Right arrow | Goes to the next game |
+| Left arrow | Goes to the previous game |
+| F | Uses the full screen |
+
 ## Settings
 
 | Field | Meaning |

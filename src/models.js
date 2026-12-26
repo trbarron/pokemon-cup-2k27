@@ -31,7 +31,7 @@ export class ModelDesk {
     const request = { kind, prompt, system, options }, size = Buffer.byteLength(prompt + system + (options ?? []).join(''));
     if (size > BUDGET[kind].maxInputBytes) throw new Error(`that is ${size} bytes; ${kind} takes up to ${BUDGET[kind].maxInputBytes}`);
     if (left <= 0) return null;
-    const id = sha(JSON.stringify(request)), entry = { kind, id, answer: null, tokens: [0, 0] };
+    const id = sha(JSON.stringify(request)), entry = { kind, id, turn: this.turn ?? 0, answer: null, tokens: [0, 0] };
     const slot = this.log.push(entry) - 1; // counted before the wait, so a call can't be spent twice
     if (this.tape) {
       const was = this.tape[slot];

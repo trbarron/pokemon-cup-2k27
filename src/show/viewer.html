@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pokémon Cup</title>
+<style>
+/*FONT*/
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000}
+body{font:500 1em/1.25 Inter,system-ui,sans-serif;color:#000;display:grid;place-items:center;overflow:hidden}
+/* Everything is sized in --u, one hundredth of the stage's width, so a recording looks the same at any size. */
+#stage{--w:min(100vw,177.78vh);--u:calc(var(--w)/100);width:var(--w);height:calc(var(--w)*.5625);background:#fff;font-size:calc(var(--u)*1.5);display:grid;grid-template-rows:auto 1fr;position:relative;overflow:hidden}
+.bar{background:#000;color:#fff;display:flex;justify-content:space-between;align-items:baseline;padding:.7em 1.4em;font-weight:800;text-transform:uppercase;letter-spacing:-.02em}
+.bar b{font-size:1.7em}
+#body{display:grid;grid-template-columns:1fr 27%;min-height:0}
+#main{position:relative;min-width:0;min-height:0;display:grid}
+#side{border-left:.27em solid #000;padding:1em 1.2em;overflow:hidden}
+h2{font-size:1.15em;font-weight:800;text-transform:uppercase;letter-spacing:-.02em;padding-bottom:.4em;border-bottom:.27em solid #000}
+#table{position:relative;margin-top:.5em}
+.row{position:absolute;left:0;right:0;display:grid;grid-template-columns:1.2em 1fr auto;gap:.3em;align-items:baseline;font-weight:700;transition:top .5s ease;height:2em;padding:.3em .3em 0;border-bottom:.13em solid #ddd}
+.row span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{font-size:.75em;color:#555;font-weight:600}
+.row.now{background:#000;color:#fff}.row.now small{color:#ccc}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:grid}
+/* battle */
+#battle{grid-template-rows:auto 1fr auto}
+.teams{display:grid;grid-template-columns:1fr 1fr;border-bottom:.27em solid #000}
+.team{padding:.7em 1.2em;min-width:0}
+.team+.team{border-left:.27em solid #000;text-align:right}
+.team h3{font-size:1.7em;font-weight:800;letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team p{font-size:.95em;color:#444;height:1.3em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.six{display:flex;gap:.3em;margin-top:.4em}
+.team+.team .six{justify-content:flex-end}
+.mon{width:3.6em;height:3.6em;border:.13em solid #000;background:center/contain no-repeat;image-rendering:pixelated;position:relative}
+.mon.out{opacity:.22;filter:grayscale(1);border-style:dashed}
+.mon.down{filter:grayscale(1) contrast(.6);opacity:.55}
+.mon.down::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,#000 47%,#000 53%,transparent 53%)}
+#arena{position:relative;overflow:hidden;background:linear-gradient(#fff 62%,#eee 62%)}
+#arena.RainDance{background:repeating-linear-gradient(105deg,transparent 0 1.6em,#0001 1.6em 1.75em),linear-gradient(#f1f1f1 62%,#ddd 62%)}
+#arena.SunnyDay{background:radial-gradient(circle at 50% -10%,#fff 0 25%,#f3f3f3 60%),#eee}
+.fighter{position:absolute;bottom:-3%;height:68%;aspect-ratio:1}
+.fighter:nth-of-type(1){left:9%}.fighter:nth-of-type(2){right:9%}
+.fighter i{display:block;width:100%;height:100%;background-position:center;background-size:contain;background-repeat:no-repeat;image-rendering:pixelated;transition:opacity .35s,transform .35s}
+.fighter:nth-of-type(1) i{transform:scaleX(-1)}
+.fighter.sub i{opacity:.45}
+.fighter.gone i{opacity:0;transform:translateY(35%)}
+.fighter:nth-of-type(1).gone i{transform:scaleX(-1) translateY(35%)}
+.lunge0{animation:l0 .32s}.lunge1{animation:l1 .32s}.hit{animation:hit .36s}
+@keyframes l0{50%{transform:translateX(18%)}}@keyframes l1{50%{transform:translateX(-18%)}}
+@keyframes hit{0%,100%{transform:none;opacity:1}20%,60%{transform:translateX(-3%);opacity:.35}40%,80%{transform:translateX(3%);opacity:1}}
+.plate{position:absolute;top:7%;width:37%;border:.27em solid #000;background:#fff;padding:.55em .8em}
+.plate:nth-of-type(3){left:4%}.plate:nth-of-type(4){right:4%}
+.plate div:first-child{display:flex;justify-content:space-between;font-weight:800;font-size:1.25em;letter-spacing:-.02em}
+.hp{height:.85em;border:.2em solid #000;margin-top:.35em}
+.hp i{display:block;height:100%;background:#000;transition:width .5s ease}
+.hp.low i{background:repeating-linear-gradient(45deg,#000 0 .25em,#777 .25em .5em)}
+.tags{min-height:1.5em;margin-top:.35em;font-size:.85em;font-weight:700;display:flex;flex-wrap:wrap;gap:.3em}
+.tags span{border:.13em solid #000;padding:0 .4em}.tags span.inv{background:#000;color:#fff}
+#line{border-top:.27em solid #000;padding:.75em 1.2em;font-size:1.75em;font-weight:700;letter-spacing:-.01em;height:3.1em;display:flex;align-items:center;justify-content:space-between;gap:1em}
+#asked{font-size:.5em;background:#000;color:#fff;padding:.4em .7em;white-space:nowrap;visibility:hidden}
+/* quick results, titles and tables */
+#card,#title,#board{align-content:center;grid-template-columns:minmax(0,1fr);text-align:center;padding:2em}
+#card .vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1.6em;align-items:center}
+#card h3{font-weight:800;letter-spacing:-.03em;white-space:nowrap;overflow:hidden}
+#card .six{justify-content:center;margin-top:.8em}
+#card .lost{opacity:.35}
+#card p{overflow-wrap:anywhere;margin-top:1.4em;font-size:1.3em;font-weight:600}
+#card em{font-style:normal;font-weight:800;font-size:1.4em}
+#title h1{font-size:5.6em;line-height:.98;font-weight:800;letter-spacing:-.045em;text-transform:uppercase;white-space:nowrap;overflow:hidden;padding:.12em 0}
+#title p{font-size:1.9em;font-weight:600;margin-top:.7em}
+#title .six{justify-content:center;font-size:1.7em;margin-top:1em}
+#title button{justify-self:center;margin-top:1.6em;font-size:1.5em;padding:.7em 1.5em;border-width:.18em}
+#board{align-content:center}
+#board h2{font-size:2.4em;border:0}
+#board table{border-collapse:collapse;margin:.6em auto 0;font-size:1.35em}
+#board td,#board th{border:.13em solid #000;padding:.35em .9em;text-align:left;font-weight:700}
+#board th{background:#000;color:#fff;text-transform:uppercase;font-size:.8em}
+#board td:nth-child(n+3){text-align:right}
+/* controls hide while the show runs, so they stay out of a recording */
+#controls{position:absolute;left:0;right:0;bottom:0;background:#000;color:#fff;display:flex;flex-wrap:wrap;gap:.6em;align-items:center;padding:.7em 1.2em;transition:transform .2s;z-index:2}
+.idle #controls{transform:translateY(105%)}
+.idle{cursor:none}
+button,select{font:700 1em Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.03em;border:.13em solid #000;background:#fff;color:#000;padding:.5em .9em;cursor:pointer;border-radius:0}
+button:hover{background:#000;color:#fff;outline:.13em solid #fff}
+#progress{flex:1;min-width:8em;accent-color:#fff}
+@media (max-aspect-ratio:1/1){
+  #stage{--w:100vw;height:100dvh;font-size:3.1vw}
+  .bar b{font-size:1.2em}.bar{padding:.7em .9em}
+  #body{grid-template-columns:1fr;grid-template-rows:62% 1fr}
+  #side{border-left:0;border-top:.27em solid #000}
+  .team{padding:.6em .7em}.team h3{font-size:1.35em}.mon{width:2.35em;height:2.35em}.six{gap:.15em}
+  .plate{width:46%;padding:.4em .5em}.plate:nth-of-type(3){left:2%}.plate:nth-of-type(4){right:2%}.plate div:first-child{font-size:1.05em}
+  .fighter{height:auto;width:44%;bottom:4%}.fighter:nth-of-type(1){left:3%}.fighter:nth-of-type(2){right:3%}
+  #line{font-size:1.3em}
+  #title p{font-size:1.3em}#title .six{font-size:1.4em}#card .vs{gap:.7em}#card .mon{width:2.1em;height:2.1em}#board table{font-size:1em}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/*SPRITES*/
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bar"><b id="cup"></b><span id="where"></span></div>
+  <div id="body">
+    <div id="main">
+      <section class="view" id="title"><h1></h1><p></p><div class="six"></div><button id="start">Start</button></section>
+      <section class="view" id="battle">
+        <div class="teams"><div class="team"><h3></h3><p></p><div class="six"></div></div><div class="team"><h3></h3><p></p><div class="six"></div></div></div>
+        <div id="arena">
+          <div class="fighter"><i></i></div><div class="fighter"><i></i></div>
+          <div class="plate"><div><span></span><span></span></div><div class="hp"><i></i></div><div class="tags"></div></div>
+          <div class="plate"><div><span></span><span></span></div><div class="hp"><i></i></div><div class="tags"></div></div>
+        </div>
+        <div id="line" aria-live="polite"><span></span><span id="asked"></span></div>
+      </section>
+      <section class="view" id="card"><div class="vs"><div><h3></h3><div class="six"></div></div><em>VS</em><div><h3></h3><div class="six"></div></div></div><p></p></section>
+      <section class="view" id="board"><h2></h2><table><thead><tr><th>Rank</th><th>Bot</th><th>Points</th><th>Games</th></tr></thead><tbody></tbody></table></section>
+    </div>
+    <aside id="side"><h2>Standings</h2><div id="table"></div></aside>
+  </div>
+  <div id="controls">
+    <button id="play">Play</button><button id="next">Next game</button>
+    <label>Speed <select id="speed"><option value=".6">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option><option value="5">Very fast</option></select></label>
+    <input id="progress" type="range" min="0" step="1" aria-label="Game">
+    <button id="full">Full screen</button>
+  </div>
+</div>
+<script>
+const show = "DATA";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const id = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }; // text only: names come from entrants
+const TAG = { slp: 'Asleep', par: 'Paralyzed', brn: 'Burned', psn: 'Poisoned', tox: 'Toxic', frz: 'Frozen' };
+const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', accuracy: 'Acc', evasion: 'Eva' };
+const MODEL = { opus: 'Claude Opus', sonnet: 'Claude Sonnet', jev: 'Jev' };
+const TIME = { turn: 150, in: 950, move: 850, hp: 750, status: 850, boost: 700, faint: 1100, say: 700, weather: 800 };
+
+// Every game in show order, with a break after each round.
+const games = show.rounds.flatMap((r, round) => r.map((g, i) => ({ ...g, round, last: i === r.length - 1 })));
+let speed = 1, paused = false, run = 0, runs = 0;
+
+/** Waits, but stops at once when the show jumps somewhere else. */
+async function wait(ms, mine) {
+  for (let left = ms; left > 0;) {
+    await new Promise(ok => setTimeout(ok, 40));
+    if (mine !== run) throw 'moved';
+    if (!paused) left -= 40 * speed;
+  }
+}
+/** Sets one line of text to `em`, or smaller if it doesn't fit. */
+const fit = (e, em) => { e.style.fontSize = `${em}em`; const room = e.clientWidth / e.scrollWidth; if (room < 1) e.style.fontSize = `${em * room * .98}em`; };
+const view = name => { for (const v of $$('.view')) v.classList.toggle('on', v.id === name); };
+const mon = (name, cls = '') => el('div', undefined, `mon p-${id(name)} ${cls}`);
+
+function pointsAfter(n) {
+  const t = show.entries.map((e, i) => ({ i, name: e.name, points: 0, games: 0 }));
+  for (const g of games.slice(0, n)) g.sides.forEach((e, side) => { t[e].games++; t[e].points += g.winner === null ? .5 : +(g.winner === side); });
+  return t;
+}
+const ranked = t => t.toSorted((a, b) => b.points / (b.games || 1) - a.points / (a.games || 1) || b.points - a.points || a.i - b.i);
+function standings(n, now = []) {
+  ranked(pointsAfter(n)).forEach((r, place) => {
+    let row = $(`#row${r.i}`);
+    if (!row) { row = el('div', undefined, 'row'); row.id = `row${r.i}`; row.append(el('span'), el('span'), el('span')); $('#table').append(row); }
+    row.style.top = `${place * 2.15}em`;
+    row.classList.toggle('now', now.includes(r.i));
+    row.children[0].textContent = n ? place + 1 : ''; row.children[1].textContent = r.name;
+    row.children[2].replaceChildren(String(r.points), el('small', `/${r.games}`));
+  });
+}
+
+async function battle(g, mine) {
+  const mons = [{}, {}], state = [null, null];
+  g.sides.forEach((e, side) => {
+    const team = $$('.team')[side], entry = show.entries[e];
+    team.children[0].textContent = entry.name; team.children[1].textContent = entry.author ? `by ${entry.author}` : '';
+    team.children[2].replaceChildren(...entry.squad.map(n => (mons[side][n] = mon(n, g.picked[side].includes(n) ? '' : 'out'))));
+    $$('.fighter')[side].className = 'fighter gone'; $$('.plate')[side].style.visibility = 'hidden';
+  });
+  $('#arena').className = '';
+  const line = $('#line').firstElementChild, asked = $('#asked');
+  asked.style.visibility = 'hidden';
+  line.textContent = `${show.entries[g.sides[0]].name} against ${show.entries[g.sides[1]].name}`;
+  view('battle');
+  await wait(2200, mine);
+  const paint = side => {
+    const p = $$('.plate')[side], s = state[side];
+    p.style.visibility = 'visible';
+    p.children[0].children[0].textContent = s.name; p.children[0].children[1].textContent = `${s.hp}%`;
+    p.children[1].firstElementChild.style.width = `${s.hp}%`; p.children[1].classList.toggle('low', s.hp <= 25);
+    p.children[2].replaceChildren(...(s.st ? [el('span', TAG[s.st], 'inv')] : []), ...Object.entries(s.b).filter(([, n]) => n).map(([k, n]) => el('span', `${STAT[k]} ${n > 0 ? '+' : '−'}${Math.abs(n)}`)));
+  };
+  const flash = (side, cls) => { const f = $$('.fighter')[side]; f.classList.remove('lunge0', 'lunge1', 'hit'); void f.offsetWidth; f.classList.add(cls); };
+  let turn = 0;
+  for (const s of g.steps) {
+    const side = s.s, f = $$('.fighter')[side];
+    if (s.k === 'turn') {
+      turn = s.n; $('#where').textContent = `Game ${games.indexOf(g) + 1} of ${games.length} · Turn ${turn}`;
+      const calls = (g.calls ?? []).flatMap((list, k) => list.filter(c => c.turn === turn).map(c => `${show.entries[g.sides[k]].name} asked ${MODEL[c.kind]}`));
+      asked.textContent = calls.slice(0, 2).join(' · '); asked.style.visibility = calls.length ? 'visible' : 'hidden';
+    }
+    if (s.x) line.textContent = s.x;
+    if (s.k === 'in') { state[side] = { name: s.p, hp: s.hp, st: s.st, b: {} }; f.className = 'fighter gone'; f.firstElementChild.className = `p-${id(s.p)}`; void f.offsetWidth; f.className = 'fighter'; paint(side); }
+    else if (s.k === 'move') flash(side, `lunge${side}`);
+    else if (s.k === 'hp') { state[side].hp = s.hp; if (s.hp > 0) state[side].st = s.st; if (!s.up) flash(side, 'hit'); paint(side); }
+    else if (s.k === 'status') { state[side].st = s.st; paint(side); }
+    else if (s.k === 'boost') { for (const k in s.b) state[side].b[k] = Math.max(-6, Math.min(6, (state[side].b[k] ?? 0) + s.b[k])); paint(side); }
+    else if (s.k === 'faint') { f.className = 'fighter gone'; mons[side][state[side].name].classList.add('down'); state[side].hp = 0; paint(side); }
+    else if (s.k === 'weather') $('#arena').className = s.w;
+    if ('sub' in s) f.classList.toggle('sub', !!s.sub);
+    await wait(TIME[s.k] ?? 700, mine);
+  }
+  line.textContent = outcome(g);
+  await wait(2600, mine);
+}
+const outcome = g => g.winner === null ? 'It is a tie!' : `${show.entries[g.sides[g.winner]].name} wins${g.capped ? ' at the turn limit' : ''}!`;
+
+async function card(g, mine) {
+  const halves = $$('#card .vs > div');
+  g.sides.forEach((e, side) => {
+    halves[side].className = '';
+    halves[side].children[0].textContent = show.entries[e].name;
+    halves[side].children[1].replaceChildren(...g.picked[side].map(n => mon(n)));
+  });
+  $('#card p').textContent = ' ';
+  view('card');
+  for (const h of halves) fit(h.children[0], 2.5);
+  await wait(900, mine);
+  if (g.winner !== null) halves[1 - g.winner].className = 'lost';
+  $('#card p').textContent = g.winner === null ? 'Tie' : `${show.entries[g.sides[g.winner]].name} wins, ${g.left[g.winner]} to ${g.left[1 - g.winner]}, in ${g.turns} turns`;
+}
+function board(title, rows) {
+  $('#board h2').textContent = title;
+  $('#board tbody').replaceChildren(...rows.map(cells => { const tr = el('tr'); tr.append(...cells.map(c => el('td', String(c)))); return tr; }));
+  view('board');
+}
+function champion() {
+  const first = show.final[0], entry = show.entries.find(e => e.name === first.name), tied = show.playoff.length > 0;
+  $('#title h1').textContent = tied ? 'Playoff needed' : first.name;
+  $('#title p').textContent = tied ? show.playoff.join(' and ') : `${entry.author ? `by ${entry.author} · ` : ''}Champion, with ${(100 * first.winRate).toFixed(1)}% of the points`;
+  $('#title .six').replaceChildren(...(tied ? [] : entry.squad.map(n => mon(n))));
+  $('#start').hidden = true; $('#where').textContent = 'Final'; view('title'); fit($('#title h1'), 5.6);
+}
+
+/** Plays from game `n` to the end. Calling it again moves the show. */
+async function play(n) {
+  const mine = run = ++runs;
+  document.body.dataset.state = 'playing'; paused = false; $('#play').textContent = 'Pause';
+  try {
+    for (let i = n; i < games.length; i++) {
+      const g = games[i];
+      $('#progress').value = i; $('#where').textContent = `Game ${i + 1} of ${games.length} · Round ${g.round + 1}`;
+      standings(i, g.sides);
+      await (g.full ? battle(g, mine) : card(g, mine));
+      standings(i + 1, g.sides);
+      await wait(g.full ? 1500 : 1500, mine);
+      if (g.last && i < games.length - 1) {
+        board(`After round ${g.round + 1} of ${show.rounds.length}`, ranked(pointsAfter(i + 1)).slice(0, 8).map((r, k) => [k + 1, r.name, r.points, r.games]));
+        await wait(3500, mine);
+      }
+    }
+    standings(games.length);
+    board('Final standings', show.final.slice(0, 8).map(r => { const t = pointsAfter(games.length).find(x => x.name === r.name); return [r.rank, r.name, t.points, t.games]; }));
+    await wait(5000, mine);
+    champion();
+    document.body.dataset.state = 'done'; run = 0; $('#play').textContent = 'Play again';
+  } catch (e) { if (e !== 'moved') throw e; }
+}
+
+document.title = show.name;
+$('#cup').textContent = show.name; $('#where').textContent = `${show.entries.length} bots · ${games.length} games`;
+$('#title h1').textContent = show.name; $('#title p').textContent = `${show.entries.length} bots · ${games.length} games · ${games.filter(g => g.full).length} shown in full`;
+const faces = [];
+for (const e of show.entries.slice(0, 8)) faces.push(e.squad.find(n => !faces.includes(n)) ?? e.squad[0]);
+$('#title .six').replaceChildren(...faces.map(n => mon(n)));
+$('#progress').max = games.length - 1; $('#progress').value = 0;
+$('#table').style.fontSize = `${Math.min(1, 14 / show.entries.length)}em`;
+standings(0); view('title'); fit($('#title h1'), 5.6);
+document.fonts?.ready.then(() => fit($('#title h1'), 5.6));
+const start = () => { if (!run) play(0); };
+$('#start').onclick = start;
+const toggle = () => { if (!run) return start(); paused = !paused; $('#play').textContent = paused ? 'Play' : 'Pause'; };
+$('#play').onclick = toggle;
+const jump = n => play(Math.max(0, Math.min(games.length - 1, n)));
+$('#next').onclick = () => jump(Number($('#progress').value) + (run ? 1 : 0));
+$('#progress').onchange = e => jump(Number(e.target.value));
+$('#speed').onchange = e => { speed = Number(e.target.value); };
+$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+onkeydown = e => {
+  if (/SELECT|INPUT|BUTTON/.test(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === 'ArrowRight') $('#next').click(); else if (e.key === 'ArrowLeft') jump(Number($('#progress').value) - 1); else if (e.key === 'f') $('#full').click();
+};
+let quiet;
+const awake = () => { $('#stage').classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => { if (run && !paused) $('#stage').classList.add('idle'); }, 2500); };
+onpointermove = onpointerdown = awake; addEventListener('keydown', awake); awake();
+</script>
+</body>
+</html>
