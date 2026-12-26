@@ -41,10 +41,10 @@ export function loadCup(dir) {
 }
 
 /** Changes whenever anything that could affect a result changes, so a run can't resume on different code. */
-export function fingerprint(cup) {
+export function fingerprint(cup, runner = 'process') {
   const code = ['src', 'bots', 'python', 'data'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => /\.(js|py|json)$/.test(f)).sort().map(f => [`${d}/${f}`, sha(readFileSync(join(ROOT, d, f)))]));
   const entries = cup.entries.map(e => ({ ...e, bot: e.bot.endsWith('.py') ? sha(readFileSync(e.bot)) : e.bot }));
-  return sha(JSON.stringify({ cup: { ...cup, models: !!cup.models, entries }, code, lock: sha(readFileSync(join(ROOT, 'package-lock.json'))) }));
+  return sha(JSON.stringify({ cup: { ...cup, models: !!cup.models, entries }, runner, code, lock: sha(readFileSync(join(ROOT, 'package-lock.json'))) }));
 }
 
 /** Every pairing, gamesPerPairing times, alternating who is side 0. Played in rounds, so partial standings stay fair. */

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { PRNG } from './dex.js';
 import { makeScorer } from '../bots/heuristic.js';
 import { ModelDesk } from './models.js';
+import { containerCommand } from './container.js';
 
 const WORKER = fileURLToPath(new URL('../python/worker.py', import.meta.url));
 const PYTHON = process.env.CUP_PYTHON ?? 'python3';
@@ -64,9 +65,13 @@ class Desk {
 
 /** One running worker process. */
 class Worker {
-  constructor(path, { limit, output }) {
-    this.child = spawn(PYTHON, ['-s', '-P', '-B', WORKER, resolve(path), String(limit)], {
-      stdio: ['pipe', 'pipe', output], env: { PATH: process.env.PATH, PYTHONHASHSEED: '0' }, // fixed hashing, so sets iterate the same way every time
+  constructor(path, { limit, output, container }) {
+    const { command, args, stop } = container ? containerCommand(path, String(limit))
+      : { command: PYTHON, args: ['-s', '-P', '-B', WORKER, resolve(path), String(limit)] };
+    this.stop = stop;
+    this.child = spawn(command, args, {
+      stdio: ['pipe', 'pipe', output], // fixed hashing, so sets iterate the same way every time
+      env: { PATH: process.env.PATH, PYTHONHASHSEED: '0', ...(container && Object.fromEntries(['HOME', 'DOCKER_HOST', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]))) },
     });
     this.waiting = null;
     let buffer = '';
@@ -82,7 +87,7 @@ class Worker {
       }
     });
     this.child.stdin.on('error', () => {});
-    this.child.on('error', err => this.fail(new Error(`could not start ${PYTHON}: ${err.message}`)));
+    this.child.on('error', err => this.fail(new Error(`could not start ${command}: ${err.message}`)));
     this.child.on('exit', () => this.fail(new Error('bot process stopped')));
   }
   send(message) { this.child.stdin.write(JSON.stringify(message) + '\n'); }
@@ -109,37 +114,38 @@ class Worker {
   }
   settle(message) { const w = this.waiting; this.waiting = null; if (w) { clearTimeout(w.timer); w.ok(message); } }
   fail(err) {
+    if (!this.dead) this.stop?.();
     this.dead ??= err;
     this.child.kill('SIGKILL');
     const w = this.waiting; this.waiting = null;
     if (w) { clearTimeout(w.timer); w.bad(err); }
   }
   async ready() {
-    const first = await this.next(5000 + GRACE_MS + 3000);
+    const first = await this.next(5000 + GRACE_MS + 13_000); // starting a container can be slow on a busy computer
     if (first.invalid) throw new Error(first.invalid);
     return first.ready;
   }
 }
 
 /** Validates a bot file. Returns its class name, or throws with a reason its author can act on. */
-export async function checkPythonBot(path) {
-  const w = new Worker(path, { limit: '--check', output: 'ignore' });
+export async function checkPythonBot(path, { container = false } = {}) {
+  const w = new Worker(path, { limit: '--check', output: 'ignore', container });
   try { return await w.ready(); } finally { w.fail(new Error('done')); }
 }
 
-/** Wraps a bot file for playMatch. `output: 'inherit'` shows the bot's print() output. */
-export async function pythonBot(path, { limit = MOVE_LIMIT_S, output = 'ignore' } = {}) {
-  const name = await checkPythonBot(path);
+/** Wraps a bot file for playMatch. `output: 'inherit'` shows the bot's print() output. Use `container` for code you don't trust. */
+export async function pythonBot(path, { limit = MOVE_LIMIT_S, output = 'ignore', container = false } = {}) {
+  const name = await checkPythonBot(path, { container });
   return {
     name, path: basename(path),
     /** Starts a fresh process, so nothing carries over from one match to the next. */
     async open(player, models = new ModelDesk()) {
-      let worker = new Worker(path, { limit, output }), turn = 0;
+      let worker = new Worker(path, { limit, output, container }), turn = 0;
       await worker.ready();
       return {
         name,
         async decide(view, { rng, sandbox }) {
-          if (worker.dead) { worker = new Worker(path, { limit, output }); await worker.ready(); }
+          if (worker.dead) { worker = new Worker(path, { limit, output, container }); await worker.ready(); }
           worker.desk = new Desk(view, sandbox);
           worker.models = models;
           const { legal, ...rest } = view;

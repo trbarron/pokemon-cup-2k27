@@ -2,7 +2,7 @@
 
 Pokémon Cup 2k27 is a tournament for bots. The bots play Gen 3 single battles. Each entry has one bot and one squad of six Pokémon. For each game, a bot picks four of the six.
 
-This repository has the rules, the match engine, the organizer, the house bots and the trial results. You cannot send an entry yet.
+This repository has the rules, the match engine, the organizer, the house bots and the trial results. The last day for entries is February 14, 2027. The entry form is not ready yet.
 
 - [Poster](docs/infographic.png) ([web version](docs/infographic.html))
 - [Rules](RULES.md)
@@ -23,6 +23,8 @@ You must have Node 22 or later. To run Python bots, you must also have Python 3.
 npm install --ignore-scripts
 npm test
 ```
+
+To run a cup with Python bots, you must also have Docker.
 
 ## Commands
 
@@ -57,6 +59,7 @@ The house bots do not use models. The same view always gives the same decision.
 | `src/organizer.js`, `src/cup-player.js`, `scripts/cup.js` | Schedule, results file, standings and the `cup` command |
 | `src/models.js` | Model calls, limits and saved answers |
 | `src/python-bot.js` | Runs each Python bot in its own process |
+| `src/container.js` | Runs a Python bot in a container |
 | `src/calc.js` | Damage estimates |
 | `python/` | Modules for Python bots, the validator and the worker |
 | `bots/` | House bots, and `StarterStan.py` for you to copy |
@@ -65,3 +68,10 @@ The house bots do not use models. The same view always gives the same decision.
 | `archive/` | The first prototype, for double battles |
 
 [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) simulates the battles. `package.json` sets its version. The Python interface and the verification method come from the Camel Up Cup.
+
+## Licence
+
+The code and the documents have the [MIT licence](LICENSE). The licence does not include these files:
+
+- `assets/sprites/` contains Nintendo art from Pokémon Showdown. The poster and the roster page also show this art.
+- `assets/fonts/` contains the Inter font. It has its own licence in that folder.

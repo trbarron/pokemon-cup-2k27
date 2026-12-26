@@ -7,8 +7,8 @@ import { ModelDesk, liveProvider } from './models.js';
 import { gameSeed, loadCup, schedule } from './organizer.js';
 
 /** Returns play(game, options), which resolves to { record, result }. Pass `tape`, a record's calls, to replay a game's model answers. */
-export async function cupPlayer(cup, { provider } = {}) {
-  const bots = await Promise.all(cup.entries.map(e => loadBot(e.bot)));
+export async function cupPlayer(cup, { provider, container = false } = {}) {
+  const bots = await Promise.all(cup.entries.map(e => loadBot(e.bot, { container })));
   return async (game, { tape, ...options } = {}) => {
     if (cup.models && !tape) provider ??= await liveProvider();
     const models = [0, 1].map(side => new ModelDesk(cup.models ? { provider, tape: tape?.[side] } : {}));
@@ -19,11 +19,11 @@ export async function cupPlayer(cup, { provider } = {}) {
 }
 
 /** A pool of worker processes. play(w, game) rejects if worker w dies; the next call starts a new one. */
-export function pool(dir) {
+export function pool(dir, { container = false } = {}) {
   const kids = [];
   return {
     play(w, game) {
-      kids[w] ??= fork(fileURLToPath(import.meta.url), [dir], { env: { ...process.env, CUP_WORKER: '1' } });
+      kids[w] ??= fork(fileURLToPath(import.meta.url), [dir], { env: { ...process.env, CUP_WORKER: container ? 'container' : 'process' } });
       const kid = kids[w];
       return new Promise((ok, bad) => {
         const done = m => { kid.off('exit', died); m.error ? bad(new Error(m.error)) : ok(m); };
@@ -39,7 +39,7 @@ export function pool(dir) {
 if (process.env.CUP_WORKER && process.argv[1] === fileURLToPath(import.meta.url)) {
   const cup = loadCup(process.argv[2]);
   const games = new Map(schedule(cup.entries.length, cup.gamesPerPairing).map(g => [g.id, g]));
-  const ready = cupPlayer(cup);
+  const ready = cupPlayer(cup, { container: process.env.CUP_WORKER === 'container' });
   ready.catch(() => {});
   process.on('message', async id => {
     try { process.send((await (await ready)(games.get(id))).record); } catch (err) { process.send({ error: err.message }); }

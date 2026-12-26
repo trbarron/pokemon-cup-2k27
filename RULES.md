@@ -57,4 +57,4 @@ A call can give no answer. Your bot must be able to continue without one.
 
 ## Dates
 
-The proposed last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time. We play the cup after that date.
+The last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time. We play the cup after that date.

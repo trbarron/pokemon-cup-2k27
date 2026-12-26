@@ -2,7 +2,7 @@
 
 A cup is a folder with a `cup.json` file.
 
-**WARNING:** Entries do not run in containers yet. Read the code of each bot before you run it. Refer to item 1 in [TODO.md](../TODO.md).
+You must have Docker if an entry has a Python bot. The organizer downloads a Python image the first time.
 
 1. Copy the [`cups/example`](../cups/example/cup.json) folder.
 2. Change the settings in `cup.json`.
@@ -25,6 +25,22 @@ A cup is a folder with a `cup.json` file.
    ```
 
 You can stop the organizer at any time. To continue, give the `run` command again. The organizer does not continue if the code, a bot, a squad or a setting is different.
+
+## Containers
+
+The organizer runs each Python bot in its own container. This protects the computer from the bot.
+
+- A container has no network and cannot write files.
+- It can read only the bot and the `python/` folder.
+- The limits are 512 MB of memory, one CPU core and 32 processes.
+- If a bot uses too much memory, it loses that decision and its notes. The game continues.
+- Containers add about 0.3 seconds to each game.
+
+**WARNING:** The `--trusted` option runs Python bots without containers. Read all the bots before you use it.
+
+Use the same option each time for one cup. The organizer does not mix the two types of result.
+
+`npm run check-bot` and `npm run play` do not use containers. Use them only for bots that you trust.
 
 ## Other commands
 

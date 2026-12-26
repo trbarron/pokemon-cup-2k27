@@ -3,12 +3,15 @@
 // npm run cup -- standings <folder>             show the table so far
 // npm run cup -- replay <folder> <game> [file]  replay a finished game and save its Showdown log
 // npm run cup -- audit <folder> [percent]       replay a sample of finished games and compare results
+// Python bots run in containers. Add --trusted to run them directly, but only if you have read them all.
 import { existsSync, writeFileSync } from 'node:fs';
 import { Ledger, cupPaths, fingerprint, loadCup, lock, publish, runGames, schedule, standings } from '../src/organizer.js';
 import { cupPlayer, pool } from '../src/cup-player.js';
+import { IMAGE, prepareContainers } from '../src/container.js';
 import { MAX_COST_PER_GAME, costOf, liveProvider } from '../src/models.js';
 
-const [command, dir, ...rest] = process.argv.slice(2);
+const trusted = process.argv.includes('--trusted');
+const [command, dir, ...rest] = process.argv.slice(2).filter(a => a !== '--trusted');
 const usage = 'usage: npm run cup -- check|run|standings|replay|audit <folder>';
 const same = (a, b) => ['winner', 'turns', 'capped'].every(k => a[k] === b[k]) && JSON.stringify(a.picked) === JSON.stringify(b.picked);
 
@@ -16,12 +19,14 @@ async function main() {
   if (!dir || !['check', 'run', 'standings', 'replay', 'audit'].includes(command)) throw new Error(usage);
   const cup = loadCup(dir), paths = cupPaths(dir), names = cup.entries.map(e => e.name);
   const games = schedule(names.length, cup.gamesPerPairing);
+  const container = !trusted && cup.entries.some(e => e.bot.endsWith('.py'));
+  if (container && command !== 'standings') prepareContainers();
   const show = table => {
     console.log(`${cup.name}: ${table.played} of ${table.total} games${table.complete ? '' : ' (provisional)'}`);
     console.table(table.rows.map(r => ({ rank: r.rank, name: r.name, 'win %': (100 * r.winRate).toFixed(1), wins: r.wins, losses: r.losses, ties: r.ties, 'bad choices': r.badChoices, timeouts: r.timeouts })));
   };
   if (command === 'check') {
-    const play = await cupPlayer(cup);
+    const play = await cupPlayer(cup, { container });
     for (const [e, name] of names.entries()) {
       const game = games.find(g => g.sides[0] === e);
       const { record, result } = await play(game);
@@ -33,7 +38,7 @@ async function main() {
   if (command !== 'run' && !existsSync(paths.results)) throw new Error('No games have been played yet');
   const release = lock(paths.lock);
   try {
-    const ledger = new Ledger(paths.results, fingerprint(cup));
+    const ledger = new Ledger(paths.results, fingerprint(cup, container ? IMAGE : 'process'));
     if (command === 'run') {
       const workers = Number(rest[0] ?? 2);
       if (!Number.isInteger(workers) || workers < 1) throw new Error('workers must be a whole number, 1 or more');
@@ -44,7 +49,7 @@ async function main() {
         console.log(`Model calls: $${spent.toFixed(2)} spent, at most about $${most.toFixed(2)} by the end (limit $${cup.models.maxSpendUsd})`);
         if (most > cup.models.maxSpendUsd) throw new Error('That could go over maxSpendUsd. Raise it, or play fewer games.');
       }
-      const crew = pool(dir);
+      const crew = pool(dir, { container });
       const stop = () => { crew.close(); release(); process.exit(130); };
       process.once('SIGINT', stop); process.once('SIGTERM', stop);
       let last = 0;
@@ -59,7 +64,7 @@ async function main() {
       show(table);
     } else if (command === 'standings') show(standings(names, games, ledger.records));
     else {
-      const play = await cupPlayer(cup);
+      const play = await cupPlayer(cup, { container });
       if (command === 'replay') {
         const game = games.find(g => g.id === rest[0]), record = ledger.records.get(rest[0]);
         if (!record) throw new Error(`No finished game called ${rest[0]}. Games look like ${games[0].id}.`);

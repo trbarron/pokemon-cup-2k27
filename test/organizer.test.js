@@ -9,7 +9,7 @@ import { cupPlayer } from '../src/cup-player.js';
 
 const entry = (name, bot = 'random', squad = 'Kanto') => ({ name, bot, squad });
 const cupDir = (settings = {}) => { const d = mkdtempSync(join(tmpdir(), 'cup-')); writeFileSync(join(d, 'cup.json'), JSON.stringify({ name: 'Test', seed: 's', gamesPerPairing: 2, entries: [entry('Ann1'), entry('Bob1', 'maxdamage'), entry('Cat1', resolve('bots/StarterStan.py'), 'Power')], ...settings })); return d; };
-const cli = (...args) => { const child = spawn('node', ['scripts/cup.js', ...args]); let out = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => out += d); return { child, done: new Promise(ok => child.on('exit', code => ok({ code, out }))) }; };
+const cli = (...args) => { const child = spawn('node', ['scripts/cup.js', ...args, '--trusted']); let out = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => out += d); return { child, done: new Promise(ok => child.on('exit', code => ok({ code, out }))) }; };
 const results = d => readFileSync(join(d, 'results.jsonl'), 'utf8').trim().split('\n').slice(1).map(l => { const { slowestMs, ...r } = JSON.parse(l); return JSON.stringify(r); }).sort();
 
 test('the schedule is balanced for any size', () => {

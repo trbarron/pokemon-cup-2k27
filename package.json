@@ -1,6 +1,7 @@
 {
   "name": "pokemon-cup-2k27",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
