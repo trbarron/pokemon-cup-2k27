@@ -40,21 +40,10 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Status:** in progress: Claude (with Tyler), 2026-12-26
 - **Files:** `scripts/cup.js`, `src/organizer.js`, `docs/running-a-cup.md`, `python/pokemoncup.py`, new files in `bots/` and `squads/`
 
-### 7. Make a stronger house bot
-- **Status:** in progress: Gemini (with Tyler), 2026-12-26
-- **Reason:** Search Sage is only a little better than Heuristic Hank.
-- **Files:** `bots/search.js`, `docs/trials.md`, `results/`
-- **Complete when:** The bot wins a trial on random squads by more than the margin of error. Do not use the seeds from its development.
-
 ### 8. Write an example bot with notes and model calls
 - **Status:** open. Complete item 2 first.
 - **Files:** `docs/writing-a-bot.md`, new file in `bots/`
 - **Complete when:** `check-bot` accepts the bot with model calls on and off.
-
-### 9. Balance the starter squads
-- **Status:** in progress: Gemini (with Tyler), 2026-12-26
-- **Reason:** The Control squad wins only 43% of its games. Refer to the [trial results](docs/trials.md).
-- **Files:** `TEAMS` in `src/sets.js`, `docs/roster.html`, `docs/trials.md`, `results/`
 
 ## Complete
 
@@ -72,3 +61,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - 2026-12-26: Item 5, `npm run cup -- show`. One HTML file plays the full cup, with battles, standings and the winner
 - 2026-12-26: One large and three small model calls. Each call can use Anthropic, OpenAI or Google. One OpenRouter key is sufficient
 - 2026-12-26: `cup.py`, so that a person needs only Python to write a bot. `g.history` gives all the public events
+- 2026-12-26: Item 7, stronger Search Sage. It wins 59% ± 4 against Heuristic Hank on 600 unseen random-squad games, at 26 ms per decision
+- 2026-12-26: Item 9, balanced starter squads. Clefable replaces Togetic in Control, bringing the four squads to 46%–53%
+- 2026-12-26: Added Setup Sam (`bots/setup.js`) and `squads/setup.txt` for an Explosion and Belly Drum or Swords Dance house strategy

@@ -3,12 +3,12 @@
  "a": "search",
  "b": "heuristic",
  "n": 128,
- "seconds": 84.87,
- "winA": 0.48046875,
+ "seconds": 18.321,
+ "winA": 0.5625,
  "ci95": 0.08662058069535207,
- "side0": 0.46875,
- "turns": 12.453125,
- "capped": 1,
+ "side0": 0.546875,
+ "turns": 14.8203125,
+ "capped": 0,
  "maxLegal": 60,
  "invalid": [
   0,
@@ -19,25 +19,25 @@
   0
  ],
  "msPerDecision": [
-  110.03828946136808,
-  54.500485736618366
+  17.95376344060528,
+  7.870046374929343
  ],
  "byTeamA": {
   "Kanto": {
    "n": 32,
-   "win": 0.75
+   "win": 0.65625
   },
   "Johto": {
    "n": 32,
-   "win": 0.21875
+   "win": 0.53125
   },
   "Power": {
    "n": 32,
-   "win": 0.40625
+   "win": 0.5625
   },
   "Control": {
    "n": 32,
-   "win": 0.546875
+   "win": 0.5
   }
  },
  "cells": {
@@ -47,11 +47,11 @@
   },
   "Kanto v Johto": {
    "n": 8,
-   "win": 0.875
+   "win": 1
   },
   "Kanto v Power": {
    "n": 8,
-   "win": 0.75
+   "win": 0.25
   },
   "Kanto v Control": {
    "n": 8,
@@ -59,35 +59,35 @@
   },
   "Johto v Kanto": {
    "n": 8,
-   "win": 0
+   "win": 0.625
   },
   "Johto v Johto": {
    "n": 8,
-   "win": 0.5
+   "win": 0.375
   },
   "Johto v Power": {
    "n": 8,
-   "win": 0.25
+   "win": 0.75
   },
   "Johto v Control": {
    "n": 8,
-   "win": 0.125
+   "win": 0.375
   },
   "Power v Kanto": {
    "n": 8,
-   "win": 0.25
+   "win": 0.375
   },
   "Power v Johto": {
    "n": 8,
-   "win": 0.75
+   "win": 0.875
   },
   "Power v Power": {
    "n": 8,
-   "win": 0.375
+   "win": 0.625
   },
   "Power v Control": {
    "n": 8,
-   "win": 0.25
+   "win": 0.375
   },
   "Control v Kanto": {
    "n": 8,
@@ -95,33 +95,33 @@
   },
   "Control v Johto": {
    "n": 8,
-   "win": 0.6875
+   "win": 1
   },
   "Control v Power": {
    "n": 8,
-   "win": 0.875
+   "win": 0.625
   },
   "Control v Control": {
    "n": 8,
-   "win": 0.5
+   "win": 0.25
   }
  },
  "teamWin": {
   "Kanto": {
    "n": 48,
-   "win": 0.8541666666666666
+   "win": 0.6666666666666666
   },
   "Johto": {
    "n": 48,
-   "win": 0.17708333333333334
+   "win": 0.3125
   },
   "Power": {
    "n": 48,
-   "win": 0.3958333333333333
+   "win": 0.5
   },
   "Control": {
    "n": 48,
-   "win": 0.5729166666666666
+   "win": 0.5208333333333334
   }
  }
 }

@@ -86,12 +86,12 @@ export const SETS = Object.fromEntries(RAW.trim().split('\n').map(line => {
   }];
 }));
 
-// The most even foursome found with the heuristic bot on both sides (worst matchup about 73-27).
+// Balanced starter squads; Control uses Clefable over Togetic so all four sit near 50%.
 export const TEAMS = {
   Kanto: ['Arcanine', 'Pidgeot', 'Blastoise', 'Raichu', 'Pinsir', 'Nidoqueen'],
   Johto: ['Politoed', 'Stantler', 'Misdreavus', 'Gligar', 'Elekid', 'Lanturn'],
   Power: ['Arcanine', 'Lapras', 'Electabuzz', 'Scyther', 'Nidoking', 'Hypno'],
-  Control: ['Togetic', 'Blastoise', 'Venomoth', 'Quagsire', 'Arcanine', 'Hypno'],
+  Control: ['Clefable', 'Blastoise', 'Venomoth', 'Quagsire', 'Arcanine', 'Hypno'],
 };
 // Item clause: bulky Pokemon get first call on Leftovers, everyone else falls back to the next useful item.
 const SPARE = ['Lum Berry', 'Sitrus Berry', 'Shell Bell', 'Scope Lens', 'Focus Band', "King's Rock"];

@@ -3,12 +3,12 @@
  "a": "heuristic",
  "b": "maxdamage",
  "n": 640,
- "seconds": 7.318,
- "winA": 0.7453125,
+ "seconds": 8.313,
+ "winA": 0.7015625,
  "ci95": 0.03873790133706265,
  "side0": 0.5078125,
- "turns": 12.978125,
- "capped": 0,
+ "turns": 15.4390625,
+ "capped": 2,
  "maxLegal": 60,
  "invalid": [
   0,
@@ -19,25 +19,25 @@
   0
  ],
  "msPerDecision": [
-  0.2964312268400183,
-  0.2038604040283271
+  0.28647970679549883,
+  0.20122445382583093
  ],
  "byTeamA": {
   "Kanto": {
    "n": 160,
-   "win": 0.753125
+   "win": 0.715625
   },
   "Johto": {
    "n": 160,
-   "win": 0.78125
+   "win": 0.73125
   },
   "Power": {
    "n": 160,
-   "win": 0.665625
+   "win": 0.690625
   },
   "Control": {
    "n": 160,
-   "win": 0.78125
+   "win": 0.66875
   }
  },
  "cells": {
@@ -55,7 +55,7 @@
   },
   "Kanto v Control": {
    "n": 40,
-   "win": 0.975
+   "win": 0.825
   },
   "Johto v Kanto": {
    "n": 40,
@@ -71,7 +71,7 @@
   },
   "Johto v Control": {
    "n": 40,
-   "win": 1
+   "win": 0.8
   },
   "Power v Kanto": {
    "n": 40,
@@ -87,41 +87,41 @@
   },
   "Power v Control": {
    "n": 40,
-   "win": 0.775
+   "win": 0.875
   },
   "Control v Kanto": {
    "n": 40,
-   "win": 0.9
+   "win": 1
   },
   "Control v Johto": {
    "n": 40,
-   "win": 0.675
+   "win": 0.7
   },
   "Control v Power": {
    "n": 40,
-   "win": 0.75
+   "win": 0.8
   },
   "Control v Control": {
    "n": 40,
-   "win": 0.8
+   "win": 0.175
   }
  },
  "teamWin": {
   "Kanto": {
    "n": 240,
-   "win": 0.5520833333333334
+   "win": 0.5104166666666666
   },
   "Johto": {
    "n": 240,
-   "win": 0.5
+   "win": 0.4625
   },
   "Power": {
    "n": 240,
-   "win": 0.51875
+   "win": 0.5270833333333333
   },
   "Control": {
    "n": 240,
-   "win": 0.42916666666666664
+   "win": 0.5
   }
  }
 }

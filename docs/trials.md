@@ -12,16 +12,16 @@ The margin is the 95% interval for independent games.
 
 | First bot | Second bot | Squads | Games | First bot won |
 |---|---|---|---|---|
-| Max Damage Max | Random Randy | Starter | 192 | 97% ± 7 |
-| Heuristic Hank | Random Randy | Starter | 192 | 97% ± 7 |
+| Max Damage Max | Random Randy | Starter | 192 | 95% ± 7 |
+| Heuristic Hank | Random Randy | Starter | 192 | 98% ± 7 |
 | Search Sage | Random Randy | Starter | 32 | 100% |
-| Heuristic Hank | Max Damage Max | Starter | 640 | 75% ± 4 |
+| Heuristic Hank | Max Damage Max | Starter | 640 | 70% ± 4 |
 | Heuristic Hank | Max Damage Max | Random | 2,400 | 72% ± 2 |
-| Search Sage | Max Damage Max | Starter | 64 | 77% ± 12 |
-| Search Sage | Heuristic Hank | Starter | 128 | 48% ± 9 |
-| Search Sage | Heuristic Hank | Random | 300 | 57% ± 6 |
+| Search Sage | Max Damage Max | Starter | 64 | 86% ± 12 |
+| Search Sage | Heuristic Hank | Starter | 128 | 56% ± 9 |
+| Search Sage | Heuristic Hank | Random | 600 | 59% ± 4 |
 
-Search Sage is probably a little better than Heuristic Hank. On random squads, it won 54%, 59%, 54% and 57% in four versions of the rules and the pool.
+Search Sage beats Heuristic Hank on random squads by more than double the margin of error. It swept 91 pairings and lost 38.
 
 ## Picks
 
@@ -58,10 +58,10 @@ These win rates are from Heuristic Hank against Max Damage Max. They do not incl
 
 | Squad | Win rate |
 |---|---|
-| Kanto | 55% |
-| Power | 52% |
-| Johto | 50% |
-| Control | 43% |
+| Power | 53% |
+| Kanto | 51% |
+| Control | 50% |
+| Johto | 46% |
 
 ## Strong sets
 
