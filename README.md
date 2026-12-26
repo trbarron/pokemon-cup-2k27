@@ -75,5 +75,7 @@ The house bots do not use models. The same view always gives the same decision.
 
 The code and the documents have the [MIT licence](LICENSE). The licence does not include these files:
 
-- `assets/sprites/` contains Nintendo art from Pokémon Showdown. The poster and the roster page also show this art.
+- `assets/sprites/` contains Nintendo art from Pokémon Showdown. The poster, the roster page and the show also use this art.
+  - The Gen 1 sprites are from Red and Blue. The Gen 2 sprites are from Crystal.
+  - `scripts/build-sprites.py` changes them to four grays. It also changes the Gen 3 sprites to the same style.
 - `assets/fonts/` contains the Inter font. It has its own licence in that folder.

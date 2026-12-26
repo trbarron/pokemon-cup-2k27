@@ -15,7 +15,13 @@ body{font:500 1em/1.25 Inter,system-ui,sans-serif;color:#000;display:grid;place-
 .bar b{font-size:1.7em}
 #body{display:grid;grid-template-columns:1fr 27%;min-height:0}
 #main{position:relative;min-width:0;min-height:0;display:grid}
-#side{border-left:.27em solid #000;padding:1em 1.2em;overflow:hidden}
+#side{border-left:.27em solid #000;overflow:hidden;display:grid;grid-template-rows:auto 1fr;min-height:0}
+#ranks{padding:1em 1.2em}
+#log{border-top:.27em solid #000;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;min-height:0;font-size:.92em;line-height:1.35}
+#log div{padding:.12em 1.3em;flex:none}
+#log .turn{background:#e5e5e5;font-weight:800;margin:.35em 0 .2em;padding:.2em 1.3em}
+#log .small{font-size:.86em;color:#444;padding-left:2.2em}
+#log.off{visibility:hidden}
 h2{font-size:1.15em;font-weight:800;text-transform:uppercase;letter-spacing:-.02em;padding-bottom:.4em;border-bottom:.27em solid #000}
 #table{position:relative;margin-top:.5em}
 .row{position:absolute;left:0;right:0;display:grid;grid-template-columns:1.2em 1fr auto;gap:.3em;align-items:baseline;font-weight:700;transition:top .5s ease;height:2em;padding:.3em .3em 0;border-bottom:.13em solid #ddd}
@@ -40,8 +46,8 @@ h2{font-size:1.15em;font-weight:800;text-transform:uppercase;letter-spacing:-.02
 #arena{position:relative;overflow:hidden;background:linear-gradient(#fff 62%,#eee 62%)}
 #arena.RainDance{background:repeating-linear-gradient(105deg,transparent 0 1.6em,#0001 1.6em 1.75em),linear-gradient(#f1f1f1 62%,#ddd 62%)}
 #arena.SunnyDay{background:radial-gradient(circle at 50% -10%,#fff 0 25%,#f3f3f3 60%),#eee}
-.fighter{position:absolute;bottom:-3%;height:68%;aspect-ratio:1}
-.fighter:nth-of-type(1){left:9%}.fighter:nth-of-type(2){right:9%}
+.fighter{position:absolute;bottom:3%;height:56%;aspect-ratio:1}
+.fighter:nth-of-type(1){left:11%}.fighter:nth-of-type(2){right:11%}
 .fighter i{display:block;width:100%;height:100%;background-position:center;background-size:contain;background-repeat:no-repeat;image-rendering:pixelated;transition:opacity .35s,transform .35s}
 .fighter:nth-of-type(1) i{transform:scaleX(-1)}
 .fighter.sub i{opacity:.45}
@@ -89,7 +95,7 @@ button:hover{background:#000;color:#fff;outline:.13em solid #fff}
   #stage{--w:100vw;height:100dvh;font-size:3.1vw}
   .bar b{font-size:1.2em}.bar{padding:.7em .9em}
   #body{grid-template-columns:1fr;grid-template-rows:62% 1fr}
-  #side{border-left:0;border-top:.27em solid #000}
+  #side{border-left:0;border-top:.27em solid #000}#ranks{padding:.7em 1em}
   .team{padding:.6em .7em}.team h3{font-size:1.35em}.mon{width:2.35em;height:2.35em}.six{gap:.15em}
   .plate{width:46%;padding:.4em .5em}.plate:nth-of-type(3){left:2%}.plate:nth-of-type(4){right:2%}.plate div:first-child{font-size:1.05em}
   .fighter{height:auto;width:44%;bottom:4%}.fighter:nth-of-type(1){left:3%}.fighter:nth-of-type(2){right:3%}
@@ -118,7 +124,7 @@ button:hover{background:#000;color:#fff;outline:.13em solid #fff}
       <section class="view" id="card"><div class="vs"><div><h3></h3><div class="six"></div></div><em>VS</em><div><h3></h3><div class="six"></div></div></div><p></p></section>
       <section class="view" id="board"><h2></h2><table><thead><tr><th>Rank</th><th>Bot</th><th>Points</th><th>Games</th></tr></thead><tbody></tbody></table></section>
     </div>
-    <aside id="side"><h2>Standings</h2><div id="table"></div></aside>
+    <aside id="side"><div id="ranks"><h2>Standings</h2><div id="table"></div></div><div id="log" class="off"></div></aside>
   </div>
   <div id="controls">
     <button id="play">Play</button><button id="next">Next game</button>
@@ -132,7 +138,8 @@ const show = "DATA";
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const id = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }; // text only: names come from entrants
-const TAG = { slp: 'Asleep', par: 'Paralyzed', brn: 'Burned', psn: 'Poisoned', tox: 'Toxic', frz: 'Frozen' };
+// Status names, boost multipliers and the battle log follow Pokemon Showdown.
+const times = n => `${+(n >= 0 ? (2 + n) / 2 : 2 / (2 - n)).toFixed(2)}×`;
 const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', accuracy: 'Acc', evasion: 'Eva' };
 const MODEL = { opus: 'Claude Opus', sonnet: 'Claude Sonnet', jev: 'Jev' };
 const TIME = { turn: 150, in: 950, move: 850, hp: 750, status: 850, boost: 700, faint: 1100, say: 700, weather: 800 };
@@ -151,7 +158,8 @@ async function wait(ms, mine) {
 }
 /** Sets one line of text to `em`, or smaller if it doesn't fit. */
 const fit = (e, em) => { e.style.fontSize = `${em}em`; const room = e.clientWidth / e.scrollWidth; if (room < 1) e.style.fontSize = `${em * room * .98}em`; };
-const view = name => { for (const v of $$('.view')) v.classList.toggle('on', v.id === name); };
+const log = (text, cls) => { const box = $('#log'); box.append(el('div', text, cls)); while (box.children.length > 60) box.firstChild.remove(); };
+const view = name => { $('#log').classList.toggle('off', name !== 'battle' || $('#log').clientHeight < 110); for (const v of $$('.view')) v.classList.toggle('on', v.id === name); };
 const mon = (name, cls = '') => el('div', undefined, `mon p-${id(name)} ${cls}`);
 
 function pointsAfter(n) {
@@ -181,7 +189,7 @@ async function battle(g, mine) {
   });
   $('#arena').className = '';
   const line = $('#line').firstElementChild, asked = $('#asked');
-  asked.style.visibility = 'hidden';
+  asked.style.visibility = 'hidden'; $('#log').replaceChildren();
   line.textContent = `${show.entries[g.sides[0]].name} against ${show.entries[g.sides[1]].name}`;
   view('battle');
   await wait(2200, mine);
@@ -190,7 +198,7 @@ async function battle(g, mine) {
     p.style.visibility = 'visible';
     p.children[0].children[0].textContent = s.name; p.children[0].children[1].textContent = `${s.hp}%`;
     p.children[1].firstElementChild.style.width = `${s.hp}%`; p.children[1].classList.toggle('low', s.hp <= 25);
-    p.children[2].replaceChildren(...(s.st ? [el('span', TAG[s.st], 'inv')] : []), ...Object.entries(s.b).filter(([, n]) => n).map(([k, n]) => el('span', `${STAT[k]} ${n > 0 ? '+' : '−'}${Math.abs(n)}`)));
+    p.children[2].replaceChildren(...(s.st ? [el('span', s.st.toUpperCase(), 'inv')] : []), ...Object.entries(s.b).filter(([, n]) => n).map(([k, n]) => el('span', `${times(n)} ${STAT[k]}`)));
   };
   const flash = (side, cls) => { const f = $$('.fighter')[side]; f.classList.remove('lunge0', 'lunge1', 'hit'); void f.offsetWidth; f.classList.add(cls); };
   let turn = 0;
@@ -199,9 +207,12 @@ async function battle(g, mine) {
     if (s.k === 'turn') {
       turn = s.n; $('#where').textContent = `Game ${games.indexOf(g) + 1} of ${games.length} · Turn ${turn}`;
       const calls = (g.calls ?? []).flatMap((list, k) => list.filter(c => c.turn === turn).map(c => `${show.entries[g.sides[k]].name} asked ${MODEL[c.kind]}`));
+      log(`Turn ${turn}`, 'turn'); for (const c of calls) log(c, 'small');
       asked.textContent = calls.slice(0, 2).join(' · '); asked.style.visibility = calls.length ? 'visible' : 'hidden';
     }
     if (s.x) line.textContent = s.x;
+    if (s.k === 'hp') { const by = s.hp - state[side].hp; if (by) log(`${state[side].name} ${by < 0 ? 'lost' : 'gained'} ${Math.abs(by)}%${s.x && by < 0 ? ` (${s.x.replace(/^.* was hurt by /, '').replace(/\.$/, '')})` : ''}`, 'small'); }
+    else if (s.x) log(s.x, s.k === 'move' || s.k === 'in' || s.k === 'faint' ? '' : 'small');
     if (s.k === 'in') { state[side] = { name: s.p, hp: s.hp, st: s.st, b: {} }; f.className = 'fighter gone'; f.firstElementChild.className = `p-${id(s.p)}`; void f.offsetWidth; f.className = 'fighter'; paint(side); }
     else if (s.k === 'move') flash(side, `lunge${side}`);
     else if (s.k === 'hp') { state[side].hp = s.hp; if (s.hp > 0) state[side].st = s.st; if (!s.up) flash(side, 'hit'); paint(side); }
@@ -212,7 +223,7 @@ async function battle(g, mine) {
     if ('sub' in s) f.classList.toggle('sub', !!s.sub);
     await wait(TIME[s.k] ?? 700, mine);
   }
-  line.textContent = outcome(g);
+  line.textContent = outcome(g); log(outcome(g), 'turn');
   await wait(2600, mine);
 }
 const outcome = g => g.winner === null ? 'It is a tie!' : `${show.entries[g.sides[g.winner]].name} wins${g.capped ? ' at the turn limit' : ''}!`;
@@ -276,6 +287,7 @@ const faces = [];
 for (const e of show.entries.slice(0, 8)) faces.push(e.squad.find(n => !faces.includes(n)) ?? e.squad[0]);
 $('#title .six').replaceChildren(...faces.map(n => mon(n)));
 $('#progress').max = games.length - 1; $('#progress').value = 0;
+$('#table').style.height = `${show.entries.length * 2.15}em`;
 $('#table').style.fontSize = `${Math.min(1, 14 / show.entries.length)}em`;
 standings(0); view('title'); fit($('#title h1'), 5.6);
 document.fonts?.ready.then(() => fit($('#title h1'), 5.6));
