@@ -24,7 +24,7 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 ## Before we accept entries
 
 ### 1. Run bots in containers
-- **Status:** open
+- **Status:** in progress: Claude (with Tyler), 2026-12-26
 - **Reason:** `python/sandbox.py` finds errors and simple cheats. It does not protect the computer.
 - **Work:** Start `python/worker.py` in a container. The container must have no network, a read-only file system and a user without privileges. Set limits for memory and CPU. The container must contain only the bot file and `python/`.
 - **Files:** `src/python-bot.js`, `scripts/cup.js`, new `docker/`
@@ -94,7 +94,7 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Files:** `TEAMS` in `src/sets.js`
 
 ### 10. Check each push on GitHub
-- **Status:** open
+- **Status:** in progress: Claude (with Tyler), 2026-12-26
 - **Work:** Run `npm test`, `npm run docs` and `npm run verify` for each push.
 - **Files:** new `.github/workflows/`
 
