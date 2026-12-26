@@ -217,7 +217,7 @@ def validate_bot_source(code, expected_class=None):
     if not move_classes:
         raise BotValidationError(
             "no bot class found: the file must define a class with a "
-            "move(player, gamestate) method"
+            "move(self, g) method"
         )
 
     if expected_class and expected_class in move_classes:
@@ -282,13 +282,17 @@ class TimedBot:
     treats raised Exceptions like any bot crash (it plays the first legal
     choice) and counts timeouts separately.
 
-    Both Camel Up styles work: move(player, g), called on the class, and
-    move(self, player, g), called on one instance kept for the whole match.
+    With self, one instance is kept for the whole match: move(self, g). The
+    Camel Up styles also work: move(player, g) and move(self, player, g).
     """
 
     def __init__(self, cls, limit_s=5.0):
-        params = len(inspect.signature(cls.move).parameters)
-        self._target = cls() if params == 3 else cls
+        names = list(inspect.signature(cls.move).parameters)
+        bound = names[:1] == ["self"] or len(names) == 3
+        self._target = cls() if bound else cls
+        self._wants_player = len(names) - bound == 2
+        if len(names) - bound not in (1, 2):
+            raise ValueError("move() must be move(self, g)")
         self.limit_s = limit_s
         self.timeouts = 0
 
@@ -305,7 +309,7 @@ class TimedBot:
         # eat a single-shot alarm and keep running indefinitely.
         signal.setitimer(signal.ITIMER_REAL, self.limit_s, 0.05)
         try:
-            result = self._target.move(player, g)
+            result = self._target.move(player, g) if self._wants_player else self._target.move(g)
             if timed_out:
                 raise MoveTimeout()
             return _sanitize_action(result)

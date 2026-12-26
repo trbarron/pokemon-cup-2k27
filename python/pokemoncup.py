@@ -3,11 +3,10 @@ pokemoncup.py: the game module bots import, like camelup in the Camel Up Cup.
 
 A bot is one file with one class:
 
-    from playerinterface import PlayerInterface
     import pokemoncup as cup
 
-    class MyBot(PlayerInterface):
-        def move(player, g):
+    class MyBot:
+        def move(self, g):
             return g.legal_actions[0]
 
 Actions are lists of ints:
@@ -21,7 +20,7 @@ import os as _os
 
 __all__ = [
     "USE_MOVE", "SWITCH", "PICK_TEAM", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
-    "damage", "accuracy", "effectiveness", "speed", "best_damage", "likely_moves", "sandbox",
+    "damage", "accuracy", "effectiveness", "speed", "speed_range", "best_damage", "likely_moves", "sandbox",
     "ask_large", "ask_small", "ask_jev", "calls_left",
 ]
 
@@ -63,7 +62,8 @@ class Pokemon:
     """One Pokemon. For the opponent, hp, max_hp, stats and pp are None, moves lists only what
     has been revealed, and item and ability are None until known (item is "" once lost)."""
 
-    def __init__(self, d, side):
+    def __init__(self, d, side, state):
+        self._state = state  # for the weather
         self.species = d["species"]
         self.types = d["types"]
         self.is_active = d["active"]
@@ -97,8 +97,8 @@ class BattleState:
         self.weather = d["weather"]
         self.my_spikes = d["spikes"]["mine"]
         self.foe_spikes = d["spikes"]["foe"]
-        self.team = [Pokemon(p, "mine") for p in d["mine"]]
-        self.foe_team = [Pokemon(p, "foe") for p in d["foe"]]
+        self.team = [Pokemon(p, "mine", self) for p in d["mine"]]
+        self.foe_team = [Pokemon(p, "foe", self) for p in d["foe"]]
         self.active = next((p for p in self.team if p.is_active), None)
         self.foe_active = next((p for p in self.foe_team if p.is_active), None)
         self.legal_actions = d["actions"]
@@ -123,7 +123,8 @@ class _Sandbox:
         return BattleState(d) if d else None
 
 
-_call = None  # set by worker.py: sends one request to the engine and returns its answer
+_call = None     # set by worker.py: sends one request to the engine and returns its answer
+_current = None  # set by worker.py: the state passed to move()
 
 
 # The estimates below mirror src/calc.js and run here in Python, so they are fast to call in bulk.
@@ -160,7 +161,7 @@ def _boost(n):
 _IMMUNE = {"levitate": "Ground", "waterabsorb": "Water", "voltabsorb": "Electric", "flashfire": "Fire"}
 
 
-def effectiveness(move_type, target, g=None):
+def effectiveness(move_type, target):
     """Type multiplier against the target, allowing for a known ability."""
     if move_type not in _CHART:
         raise ValueError(f"unknown type {move_type!r}")
@@ -172,7 +173,7 @@ def effectiveness(move_type, target, g=None):
     return result
 
 
-def damage(attacker, target, move, g):
+def damage(attacker, target, move):
     """Average damage as a share of the target's full HP, ignoring accuracy and critical hits.
     The opponent's stats are estimates. You can change boosts, status or items first to ask "what if"."""
     m = _move(move)
@@ -201,24 +202,37 @@ def damage(attacker, target, move, g):
     result = 42 * m.power * attack / defense / 50
     if physical and attacker.status == "brn":
         result /= 2
-    if g.weather == "raindance":
+    weather = attacker._state.weather
+    if weather == "raindance":
         result *= 1.5 if m.type == "Water" else 0.5 if m.type == "Fire" else 1
-    elif g.weather == "sunnyday":
+    elif weather == "sunnyday":
         result *= 1.5 if m.type == "Fire" else 0.5 if m.type == "Water" else 1
     return (result + 2) * eff * (1.5 if m.type in attacker.types else 1) * 0.925 / max_hp
 
 
-def accuracy(move, g):
-    """Chance to hit, from 0 to 1, allowing for weather."""
+def accuracy(move, g=None):
+    """Chance to hit, from 0 to 1. Only Thunder depends on the weather; pass a simulated state to use its weather."""
     m = _move(move)
-    return 1 if m.id == "thunder" and g.weather == "raindance" else m.accuracy
+    return 1 if m.id == "thunder" and (g or _current).weather == "raindance" else m.accuracy
 
 
-def speed(mon, g):
-    """Effective Speed after boosts, paralysis and weather. The opponent's is an estimate."""
+def speed(mon):
+    """Speed after boosts, paralysis and weather. Exact for your Pokemon. For the opponent it is only a
+    guess, from an average build of that species: see speed_range()."""
     result = _stats(mon)["spe"] * _boost(mon.boosts.get("spe", 0)) * (0.25 if mon.status == "par" else 1)
-    fast = (mon.ability == "swiftswim" and g.weather == "raindance") or (mon.ability == "chlorophyll" and g.weather == "sunnyday")
+    weather = mon._state.weather
+    fast = (mon.ability == "swiftswim" and weather == "raindance") or (mon.ability == "chlorophyll" and weather == "sunnyday")
     return result * 2 if fast else result
+
+
+def speed_range(mon):
+    """The lowest and highest Speed that a Pokemon can have now, for any EVs, IVs and nature.
+    For your own Pokemon, both are its exact Speed."""
+    now = speed(mon)
+    if mon.stats:
+        return now, now
+    base, factor = SPECIES[mon.species]["base_stats"]["spe"], now / _stats(mon)["spe"]
+    return int((2 * base + 5) * 0.9) * factor, int((2 * base + 99) * 1.1) * factor
 
 
 def likely_moves(mon):
@@ -228,9 +242,9 @@ def likely_moves(mon):
     return (mon.moves + [m for m in _SCOUT[mon.species] if m not in mon.moves])[:4]
 
 
-def best_damage(attacker, target, g):
+def best_damage(attacker, target):
     """The attacker's best damage() times accuracy(). Unseen opposing moves are guessed."""
-    return max([damage(attacker, target, m, g) * accuracy(m, g) for m in likely_moves(attacker)], default=0)
+    return max([damage(attacker, target, m) * accuracy(m, attacker._state) for m in likely_moves(attacker)], default=0)
 
 
 _ask_model = None  # set by worker.py
@@ -254,13 +268,14 @@ def ask_jev(prompt, options):
     return (answer["index"], answer["confidence"]) if answer else None
 
 
-def calls_left(size):
-    """How many "large", "small" or "jev" calls remain in this game. 0 when models are off."""
+def calls_left(size=None):
+    """How many "large", "small" or "jev" calls remain in this game. 0 when models are off.
+    Without an argument, returns all of them: {"large": 1, "small": 3, "jev": 5}."""
     return _call("calls_left", kind=size)
 
 
-def sandbox(g):
+def sandbox():
     """Returns a simulator holding one guess at the opponent's hidden picks, moves, items and stats.
-    Only works on the state passed to move(). Call it again for a different guess (up to 64)."""
-    d = _call("sandbox", state=g._id)
+    It starts from the state passed to move(). Call it again for a different guess (up to 64)."""
+    d = _call("sandbox")
     return _Sandbox(d["box"], BattleState(d["foe"]))

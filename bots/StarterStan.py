@@ -1,16 +1,15 @@
 """Starter bot. Copy this file, rename the class and make it better."""
 
-from playerinterface import PlayerInterface
 import pokemoncup as cup
 
 
-class StarterStan(PlayerInterface):
-    def move(player, g):
+class StarterStan:
+    def move(self, g):
         if g.phase == "teampreview":
             # Pick the four with the best average matchup, best one first.
             def matchup(mon):
                 return sum(
-                    min(1, cup.best_damage(mon, foe, g)) - min(1, cup.best_damage(foe, mon, g))
+                    min(1, cup.best_damage(mon, foe)) - min(1, cup.best_damage(foe, mon))
                     for foe in g.foe_team
                 )
             order = sorted(range(len(g.team)), key=lambda i: -matchup(g.team[i]))
@@ -22,9 +21,9 @@ class StarterStan(PlayerInterface):
                 mon = g.team[i]
                 if g.foe_active is None:
                     return 0
-                score = cup.best_damage(mon, g.foe_active, g) - cup.best_damage(g.foe_active, mon, g)
+                score = cup.best_damage(mon, g.foe_active) - cup.best_damage(g.foe_active, mon)
                 return score if g.phase == "switch" else score - 0.6  # switching costs a turn
             move = g.active.moves[i]
-            return cup.damage(g.active, g.foe_active, move, g) * cup.accuracy(move, g)
+            return cup.damage(g.active, g.foe_active, move) * cup.accuracy(move)
 
         return max(g.legal_actions, key=value)

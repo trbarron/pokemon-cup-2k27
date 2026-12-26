@@ -18,11 +18,12 @@ const clean = r => r.log.filter(l => !l.startsWith('|t:|')).join('\n');
 test('a bot gets exactly 1 large, 3 small and 5 Jev calls, then None', async () => {
   const desk = new ModelDesk({ provider: fake() });
   const b = await bot('Counts', `if g.phase == "teampreview":
+    assert cup.calls_left() == {"large": 1, "small": 3, "jev": 5}
     assert (cup.calls_left("large"), cup.calls_left("small"), cup.calls_left("jev")) == (1, 3, 5)
     assert [cup.ask_large("a", company="openai"), cup.ask_large("b")] == ["large:a", None]
     assert [cup.ask_small(str(i), company=c) for i, c in enumerate(["google", "openai", "anthropic", "google"])] == ["small:0", "small:1", "small:2", None]
     assert [cup.ask_jev("q", ["x", "y"]) for i in range(6)] == [(1, 0.7)] * 5 + [None]
-    assert cup.calls_left("jev") == 0
+    assert cup.calls_left() == {"large": 0, "small": 0, "jev": 0}
 return g.legal_actions[0]`);
   const r = await play(b, desk);
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);

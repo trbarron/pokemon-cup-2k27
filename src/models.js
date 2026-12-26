@@ -30,7 +30,8 @@ const outage = message => Object.assign(new Error(message), { fatal: true });
 /** One bot's model calls for one match. With a tape of earlier answers, it replays them instead of calling. */
 export class ModelDesk {
   constructor({ provider = null, tape = null } = {}) { this.provider = provider; this.tape = tape; this.log = []; }
-  left(kind) {
+  left(kind = null) {
+    if (kind === null) return Object.fromEntries(Object.keys(BUDGET).map(k => [k, this.left(k)]));
     if (!Object.hasOwn(BUDGET, kind)) throw new Error(`no model size called ${kind}. Use large, small or jev`);
     return this.provider || this.tape ? BUDGET[kind].calls - this.log.filter(c => c.kind === kind).length : 0;
   }

@@ -1,17 +1,18 @@
 # How to write a bot
 
-A bot is one Python file with one class. The Camel Up Cup uses the same format.
+A bot is one Python file with one class.
 
 ```python
-from playerinterface import PlayerInterface
 import pokemoncup as cup
 
-class MyBot(PlayerInterface):
-    def move(player, g):
+class MyBot:
+    def move(self, g):
         return g.legal_actions[0]
 ```
 
-`player` is your side, 0 or 1. `g` is the view. It has all the data that your bot can see.
+`g` is the view. It has all the data that your bot can see. The view is always from your side: `g.team` is your squad, and `g.foe_team` is the opposing squad.
+
+The two formats from the Camel Up Cup also operate: `move(player, g)` and `move(self, player, g)`.
 
 ## Start
 
@@ -120,23 +121,28 @@ The events that follow a `move` are the results of that move. HP is always a per
 
 | Call | Result |
 |---|---|
-| `cup.damage(attacker, target, move, g)` | The average damage, as a fraction of maximum HP |
-| `cup.best_damage(attacker, target, g)` | The damage of the best move, multiplied by its accuracy |
-| `cup.accuracy(move, g)` | The chance to hit, from 0 to 1 |
-| `cup.effectiveness("Water", target, g)` | The type multiplier |
-| `cup.speed(mon, g)` | The Speed after boosts, paralysis and weather |
+| `cup.damage(attacker, target, move)` | The average damage, as a fraction of maximum HP |
+| `cup.best_damage(attacker, target)` | The damage of the best move, multiplied by its accuracy |
+| `cup.accuracy(move)` | The chance to hit, from 0 to 1 |
+| `cup.effectiveness("Water", target)` | The type multiplier |
+| `cup.speed(mon)` | The Speed after boosts, paralysis and weather |
+| `cup.speed_range(mon)` | The lowest and the highest possible Speed |
 | `cup.likely_moves(mon)` | The known moves and the probable moves, to a total of four |
 | `cup.MOVES["surf"]`, `cup.SPECIES["Lapras"]` | Data about a move or a species |
-| `cup.sandbox(g)` | A simulator |
+| `cup.sandbox()` | A simulator |
 
-The tools estimate the stats of an opposing Pokémon.
+You can use the tools on each Pokémon from the two sides. The stats of your Pokémon are exact. The stats of an opposing Pokémon are guesses from an average build of the species. Your bot never gets the real EVs, IVs or nature.
+
+To find the real Speed of an opposing Pokémon, look at the sequence of the moves in `g.history`. Ignore moves with priority. The real Speed is always in `cup.speed_range(mon)`.
+
+The tools use the weather of the state that the Pokémon comes from. Thus they also operate on simulated states.
 
 ### Simulator
 
-The simulator makes one guess about the hidden data. The guess can be incorrect. Call `cup.sandbox(g)` again to get a different guess. The limit is 64 for each decision.
+The simulator makes one guess about the hidden data. The guess can be incorrect. Call `cup.sandbox()` again to get a different guess. The limit is 64 for each decision.
 
 ```python
-box = cup.sandbox(g)
+box = cup.sandbox()
 foe_action = box.foe_state.legal_actions[0]
 after = box.step(g.legal_actions[0], foe_action, seed=1)
 ```
@@ -147,18 +153,18 @@ To compare two actions, use the same `seed` for the two. Set `extra_turns` to a 
 
 ## Notes
 
-Your bot can keep notes from turn to turn. Put the data on your class:
+Your bot can keep notes from turn to turn. Put the data on `self`:
 
 ```python
-class MyBot(PlayerInterface):
-    seen = []
+class MyBot:
+    def __init__(self):
+        self.plan = None
 
-    def move(player, g):
-        MyBot.seen.append(g.turn)
+    def move(self, g):
+        if g.phase == "teampreview":
+            self.plan = "attack"
         return g.legal_actions[0]
 ```
-
-You can also write `def move(self, player, g)` and put the data on `self`.
 
 If you need only the events of the game, use `g.history`. The notes do not stay for the next game. If your bot ignores the time limit, the engine starts it again and the notes are lost.
 
@@ -169,7 +175,8 @@ If you need only the events of the game, use `g.history`. The notes do not stay 
 | `cup.ask_large(prompt, system="", company="anthropic")` | 1 | Text, or `None` |
 | `cup.ask_small(prompt, system="", company="anthropic")` | 3 | Text, or `None` |
 | `cup.ask_jev(prompt, options)` | 5 | `(index, confidence)`, or `None` |
-| `cup.calls_left("large")` | No limit | The number of calls that remain |
+| `cup.calls_left()` | No limit | All the calls that remain: `{"large": 1, "small": 3, "jev": 5}` |
+| `cup.calls_left("large")` | No limit | The number of large calls that remain |
 
 ```python
 options = [str(a) for a in g.legal_actions]
@@ -203,7 +210,7 @@ We measured these times on a small computer with four cores. The time limit is 5
 | Call | Time |
 |---|---|
 | `cup.damage()`, `cup.speed()` and equivalent calls | Less than 10 µs |
-| `cup.sandbox(g)` | 2 ms |
+| `cup.sandbox()` | 2 ms |
 | `box.step()` | 2 ms. This gives about 2,500 steps for each decision |
 | `box.step(extra_turns=3)` | 4 ms |
 

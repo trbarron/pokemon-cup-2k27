@@ -118,7 +118,8 @@ def main():
         before = bot.timeouts
         reply = {"done": message["move"]}
         try:
-            reply["action"] = bot.move(message["player"], pokemoncup.BattleState(message["state"]))
+            pokemoncup._current = pokemoncup.BattleState(message["state"])
+            reply["action"] = bot.move(message["player"], pokemoncup._current)
         except RuntimeError as e:
             reply["error"], reply["timeout"] = str(e), bot.timeouts > before
         sys.stdout.flush()

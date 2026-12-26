@@ -54,7 +54,6 @@ class Desk {
       return after && this.encode(after);
     }
     if (q.op === 'sandbox') {
-      if (q.state !== 0) throw new Error('sandbox() only works on the state passed to move()');
       if (this.boxes.length >= 64) throw new Error('no more than 64 sandboxes per decision');
       const box = this.sandbox();
       return { box: this.boxes.push(box) - 1, foe: this.encode(box.foeView) };

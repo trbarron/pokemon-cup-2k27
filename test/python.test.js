@@ -31,8 +31,46 @@ test('the starter bot plays clean games', async () => {
     assert.deepEqual([r.stats[0].errors, r.stats[0].invalid], [0, 0], r.stats[0].lastError);
   }
 });
-test('every kind of action works, from either Camel Up signature', async () => {
-  const styles = [bot('import random\nreturn random.choice(g.legal_actions)'),
+test('opposing EVs and natures never leak, and the real Speed is inside the range', async () => {
+  const builds = [{ evs: { hp: 4, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 }, nature: 'Timid', iv: 31 }, { evs: { hp: 252, atk: 0, def: 252, spa: 0, spd: 4, spe: 0 }, nature: 'Brave', iv: 0 }];
+  const path = file(`import pokemoncup as cup
+class Reads:
+    def move(self, g):
+        if g.phase != "move": return [2, 0, 1, 2, 3]
+        raise ValueError("saw=" + repr([(m.species, cup.speed(m), cup.speed_range(m), cup.best_damage(m, g.active), cup.damage(g.active, m, "bodyslam")) for m in g.foe_team] + [cup.speed_range(g.active) == (cup.speed(g.active),) * 2]))
+`);
+  const saw = [];
+  for (const { evs, nature, iv } of builds) {
+    const foe = team(TEAMS.Power).map(s => ({ ...s, evs, nature, ivs: { ...s.ivs, spe: iv } }));
+    let real = null;
+    const watch = { name: 'watch', decide(v) { if (v.phase === 'teampreview') real = Object.fromEntries(v.mine.map(p => [p.species, p.stats.spe])); return 0; } };
+    const b = await pythonBot(path), w = await b.open(0); let said = null;
+    const reader = { name: 'reads', async decide(v, ctx) { return w.decide(v, ctx).catch(err => { said ??= /saw=(.*)/.exec(err.message)[1]; return 0; }); } };
+    await playMatch({ seed: '7,3,7,3', maxTurns: 1, teams: [team(TEAMS.Kanto), foe], bots: [reader, watch] }); w.close();
+    assert.match(said, /True\]$/); saw.push(said);
+    const ranges = [...said.matchAll(/\('([^']+)', [\d.]+, \(([\d.]+), ([\d.]+)\)/g)];
+    assert.equal(ranges.length, 6);
+    for (const [, name, low, high] of ranges) assert.ok(low <= real[name] && real[name] <= high, `${name}: ${real[name]} is not in ${low} to ${high}`);
+  }
+  assert.equal(saw[0], saw[1]);
+});
+test('a simulated state uses its own weather, and changes to a copy count', async () => {
+  const r = await play(file(`import copy, pokemoncup as cup
+class Weather:
+    def move(self, g):
+        if g.phase == "move" and g.active.species == "Arcanine":
+            dry = cup.damage(g.active, g.foe_active, "fireblast")
+            wet = copy.deepcopy(g)
+            wet.weather = "raindance"
+            assert abs(cup.damage(wet.active, wet.foe_active, "fireblast") / dry - 0.5) < 0.05
+            assert cup.accuracy("thunder", wet) == 1 and cup.accuracy("thunder") == 0.7
+            assert g.weather is None
+        return g.legal_actions[0]
+`));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+test('every kind of action works, from every signature', async () => {
+  const styles = [file('import random\nclass Plain:\n    def move(self, g):\n        return random.choice(g.legal_actions)\n'), file('import random\nclass Static:\n    def move(g):\n        return random.choice(g.legal_actions)\n'), bot('import random\nreturn random.choice(g.legal_actions)'),
     file('import random\nclass Self:\n    def __init__(self):\n        self.n = 0\n    def move(self, player, gamestate):\n        self.n += 1\n        return random.choice(gamestate.legal_actions)\n')];
   for (const p of styles) for (let i = 0; i < 5; i++) {
     const r = await play(p, { seed: `7,7,7,${i}` });
@@ -58,7 +96,7 @@ test('Python sees the same facts and damage numbers as the engine', async () => 
     Probe.done = True
     a, f = g.active, g.foe_active
     raise ValueError("|".join(str(x) for x in [a.species, a.hp, f.species, f.hp, f.item, f.moves, len(g.foe_team), sum(p.brought is None for p in g.foe_team),
-        round(cup.damage(a, f, a.moves[0], g), 9), round(cup.speed(f, g), 6), cup.effectiveness("Water", f, g), cup.MOVES[a.moves[0]].power]))
+        round(cup.damage(a, f, a.moves[0]), 9), round(cup.speed(f), 6), cup.effectiveness("Water", f), cup.MOVES[a.moves[0]].power]))
 return g.legal_actions[0]`;
   const path = file(`import pokemoncup as cup\nclass Probe:\n    done = False\n    def move(player, g):\n${body.split('\n').map(l => `        ${l}`).join('\n')}\n`);
   await playMatch({ seed: '1,2,3,4', teams: teams(), bots: [peek, first] });
@@ -86,8 +124,8 @@ class Sum:
         for a in g.team:
             for f in g.foe_team:
                 for m in a.moves:
-                    s += cup.damage(a, f, m, g) * cup.accuracy(m, g)
-                s += cup.best_damage(a, f, g) + 2 * cup.best_damage(f, a, g) + (cup.speed(a, g) - cup.speed(f, g)) / 1000
+                    s += cup.damage(a, f, m) * cup.accuracy(m)
+                s += cup.best_damage(a, f) + 2 * cup.best_damage(f, a) + (cup.speed(a) - cup.speed(f)) / 1000
         raise ValueError("total=" + repr(s))
 `));
     const worker = await python.open(0);
@@ -126,7 +164,7 @@ class Tells:
 });
 test('look-ahead works and can be chained', async () => {
   const r = await play(bot(`if g.phase != "move": return g.legal_actions[0]
-box = cup.sandbox(g)
+box = cup.sandbox()
 foe = box.foe_state.legal_actions[0]
 def worth(a):
     after = box.step(a, foe, seed=5, extra_turns=1)
@@ -144,7 +182,7 @@ test('a slow bot times out, is counted, and the match goes on', async () => {
   assert.equal(stubborn.stats[0].timeouts, 1); assert.ok(stubborn.stats[0].decisions > 2);
 });
 test('timing out in the middle of a question does not corrupt later turns', async () => {
-  const r = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True: cup.sandbox(g)\ncup.best_damage(g.team[0], g.foe_team[0], g)\nreturn g.legal_actions[-1]', 'import random'), { options: { limit: 0.3 } });
+  const r = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True: cup.sandbox()\ncup.best_damage(g.team[0], g.foe_team[0])\nreturn g.legal_actions[-1]', 'import random'), { options: { limit: 0.3 } });
   assert.equal(r.stats[0].errors, 1, r.stats[0].lastError); assert.ok(r.stats[0].decisions > 3);
 });
 test('the back three can be picked in any order', async () => {
@@ -167,6 +205,7 @@ test('unsafe or broken files are rejected with a reason', async () => {
   await rejects(cls('return player.__class__'), /dunder/);
   await rejects(cls('return (x for x in []).gi_frame'), /gi_frame/);
   await rejects('class B:\n    pass\n', /no bot class found/);
+  await rejects('class B:\n    def move(a, b, c, d):\n        pass\n', /must be move\(self, g\)/);
   await rejects('def broken(:\n', /syntax error/);
   await rejects(`while True: pass\n${cls('return [0, 0]')}`, /to load/);
   await rejects(`#${'x'.repeat(525000)}\n${cls('return [0, 0]')}`, /too large/);
