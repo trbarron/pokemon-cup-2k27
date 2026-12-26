@@ -37,7 +37,7 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 ## Improvements
 
 ### 5. Make the cup easy to watch
-- **Status:** open
+- **Status:** in progress: Claude (with Tyler), 2026-12-26
 - **Reason:** We want to record or stream the cup if people are interested.
 - **Work:** Make a replay from the log of a game. Show the names and the picks. Find a sequence of games that keeps the winner unknown for a long time.
 - **Help:** `npm run cup -- replay` saves the Showdown log. `playMatch({ onEvent })` reports each step.
