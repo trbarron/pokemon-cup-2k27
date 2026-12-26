@@ -1,0 +1,53 @@
+Primeape @ Salac Berry
+Ability: Vital Spirit
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Substitute
+- Reversal
+- Rock Slide
+- Bulk Up
+
+Kangaskhan @ Leftovers
+Ability: Early Bird
+EVs: 252 HP / 252 Atk / 4 Spe
+Adamant Nature
+- Body Slam
+- Earthquake
+- Wish
+- Protect
+
+Omastar @ Mystic Water
+Ability: Swift Swim
+EVs: 4 HP / 252 SpA / 252 Spe
+Modest Nature
+- Rain Dance
+- Surf
+- Ice Beam
+- Spikes
+
+Electabuzz @ Magnet
+Ability: Static
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+- Thunderbolt
+- Ice Punch
+- Substitute
+- Thunder Wave
+
+Altaria @ Lum Berry
+Ability: Natural Cure
+EVs: 4 HP / 252 Atk / 252 Spe
+Adamant Nature
+- Dragon Dance
+- Aerial Ace
+- Earthquake
+- Heal Bell
+
+Venomoth @ Twisted Spoon
+Ability: Shield Dust
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+- Sleep Powder
+- Psychic
+- Signal Beam
+- Sludge Bomb

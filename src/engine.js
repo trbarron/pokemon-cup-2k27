@@ -1,0 +1,246 @@
+// Runs one match. Bots only ever see buildView() output and a sandbox built from it plus public guesses.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Battle, Dex, Teams, Pokemon, PRNG, gen3 } from './dex.js';
+import { FORMAT, PICK } from './pool.js';
+
+const format = Dex.formats.get(FORMAT, true);
+export const SCOUT = JSON.parse(readFileSync(new URL('../data/scout.json', import.meta.url)));
+export const MAX_TURNS = 100;
+const SIDES = ['p1', 'p2'];
+const seedOf = rng => [0, 0, 0, 0].map(() => rng.random(0x10000)).join(',');
+
+/** Randomness for one decision, derived only from the view: the same view always gives the same rolls. */
+export function rngFor(view) {
+  const h = createHash('sha256').update(JSON.stringify(view)).digest();
+  return new PRNG([0, 2, 4, 6].map(i => h.readUInt16LE(i)).join(','));
+}
+
+/** Tracks what each side has publicly revealed, from the public half of the battle log. */
+class Reveals {
+  constructor() { this.at = 0; this.seen = { p1: {}, p2: {} }; }
+  get(side, species) { return this.seen[side][species] ??= { out: false, moves: [], item: null, ability: null }; }
+  update(battle) {
+    const log = battle.log;
+    for (; this.at < log.length; this.at++) {
+      if (log[this.at].startsWith('|split|')) { this.at++; continue; } // skip the secret copy
+      const p = log[this.at].split('|');
+      const who = /^(p[12])[ab]?: (.+)$/.exec(p[2] ?? '');
+      const from = p.find(x => x?.startsWith('[from]')) ?? '';
+      const of = /^\[of\] (p[12])[ab]?: (.+)$/.exec(p.find(x => x?.startsWith('[of]')) ?? '');
+      if (!who) continue;
+      const mon = this.get(who[1], who[2]);
+      if (p[1] === 'switch' || p[1] === 'drag') mon.out = true;
+      else if (p[1] === 'move' && !from && p[3] !== 'Struggle') {
+        const id = Dex.toID(p[3]);
+        if (!mon.moves.includes(id)) mon.moves.push(id);
+      } else if (p[1] === '-item') mon.item = Dex.toID(p[3]);
+      else if (p[1] === '-enditem') mon.item = '';
+      else if (p[1] === '-ability') mon.ability = Dex.toID(p[3]);
+      const owner = of ? this.get(of[1], of[2]) : mon;
+      const why = /^\[from\] ?(item|ability): (.+)$/.exec(from);
+      if (why && p[1] !== '-enditem') owner[why[1]] = Dex.toID(why[2]);
+    }
+  }
+}
+
+const base = p => ({
+  species: p.species.name, types: p.types, fainted: p.fainted, status: p.status || null, active: p.isActive && !p.fainted,
+  hpPct: Math.ceil(100 * p.hp / p.maxhp),
+  boosts: p.isActive ? { ...p.boosts } : {},
+  fresh: p.isActive && p.activeMoveActions === 0,
+  protectedLast: !!p.volatiles.stall,
+  effects: ['substitute', 'leechseed', 'confusion', 'taunt', 'encore'].filter(v => p.volatiles[v]),
+});
+const SEE_ALL = { get: () => ({ out: true, moves: [], item: null, ability: null }) };
+const rosterOf = side => side.pokemon.map(p => p.name).sort();
+
+/** Everything one side may know, as plain JSON. `foeRoster` is the species list shown at team preview. */
+export function buildView(battle, me, reveals, foeRoster) {
+  const mine = battle.sides[me], theirs = battle.sides[1 - me];
+  const revealed = foeRoster.filter(n => reveals.get(theirs.id, n).out).length;
+  const picks = Math.min(PICK, foeRoster.length);
+  const view = {
+    turn: battle.turn, phase: battle.requestState, weather: battle.field.weather || null,
+    spikes: { mine: mine.sideConditions.spikes?.layers ?? 0, foe: theirs.sideConditions.spikes?.layers ?? 0 },
+    mine: mine.pokemon.map(p => ({
+      ...base(p), hp: p.hp, maxhp: p.maxhp, stats: { ...p.baseStoredStats },
+      moves: p.moveSlots.map(m => ({ id: m.id, pp: m.pp })), item: p.item, ability: p.ability,
+    })),
+    foe: foeRoster.map(name => {
+      const seen = reveals.get(theirs.id, name), species = gen3.species.get(name);
+      const abilities = Object.values(species.abilities).map(Dex.toID);
+      const known = { moves: [...seen.moves], item: seen.item, ability: seen.ability ?? (abilities.length === 1 ? abilities[0] : null) };
+      // `brought` is true once seen, false once all of the foe's picks are known, and null while unknown.
+      if (seen.out) return { ...base(theirs.pokemon.find(p => p.name === name)), ...known, brought: true };
+      return { species: name, types: species.types, fainted: false, status: null, active: false, hpPct: 100, boosts: {}, fresh: false,
+        protectedLast: false, effects: [], ...known, brought: revealed === picks ? false : null };
+    }),
+  };
+  view.legal = legalChoices(mine);
+  return view;
+}
+
+/** Lists every legal choice as { choice, type, ... }. */
+export function legalChoices(side) {
+  const req = side.activeRequest;
+  if (!req || req.wait) return [];
+  const mons = side.pokemon;
+  if (req.teamPreview) {
+    const n = Math.min(PICK, mons.length), out = [];
+    const combos = (from, k) => k === 0 ? [[]] : from.flatMap((x, i) => combos(from.slice(i + 1), k - 1).map(r => [x, ...r]));
+    for (let lead = 1; lead <= mons.length; lead++) {
+      for (const rest of combos(mons.map((_, i) => i + 1).filter(i => i !== lead), n - 1)) {
+        const order = [lead, ...rest];
+        out.push({ choice: `team ${order.join('')}`, type: 'team', species: order.map(i => mons[i - 1].name) });
+      }
+    }
+    return out;
+  }
+  const bench = mons.map((p, i) => ({ choice: `switch ${i + 1}`, type: 'switch', species: p.name, p }))
+    .filter(x => !x.p.isActive && !x.p.fainted).map(({ p, ...x }) => x);
+  if (req.forceSwitch) return bench;
+  const r = req.active[0];
+  const moves = r.moves.map((m, i) => ({ choice: `move ${i + 1}`, type: 'move', move: m.id, m })).filter(x => !x.m.disabled).map(({ m, ...x }) => x);
+  return r.trapped ? moves : [...moves, ...bench];
+}
+
+/**
+ * A sandbox for look-ahead, holding one guess at the hidden information. The foe's unseen picks, moves,
+ * items and stats are guessed, and sleep and confusion timers are resampled. Call again for another guess.
+ */
+export function makeSandbox(battle, me, reveals, rng, foeRoster) {
+  const { log, inputLog, messageLog } = battle;
+  battle.log = []; battle.inputLog = []; battle.messageLog = [];
+  let copy;
+  try { copy = Battle.fromJSON(battle.toJSON()); } finally { Object.assign(battle, { log, inputLog, messageLog }); }
+  copy.prng = new PRNG(seedOf(rng));
+  const foe = copy.sides[1 - me];
+  const unseen = foeRoster.filter(n => !reveals.get(foe.id, n).out);
+  rng.shuffle(unseen);
+  foe.pokemon.forEach((old, i) => {
+    const seen = reveals.get(foe.id, old.name);
+    const name = seen.out ? old.name : unseen.pop();
+    const known = seen.out ? seen : { moves: [], item: null, ability: null };
+    const abilities = Object.values(gen3.species.get(name).abilities);
+    const guess = [...known.moves, ...SCOUT[name].filter(m => !known.moves.includes(m))].slice(0, 4);
+    const set = { name, species: name, level: 100, nature: 'Serious', item: '', ability: rng.sample(abilities), gender: seen.out ? old.gender : '',
+      moves: guess, evs: { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } };
+    if (!seen.out) {
+      const p = new Pokemon(set, foe);
+      p.position = i;
+      foe.team[foe.team.indexOf(old.set)] = p.set;
+      foe.pokemon[i] = p;
+      return;
+    }
+    const hpPct = Math.ceil(100 * old.hp / old.maxhp) / 100; // players only see a rounded percentage
+    old.baseMoveSlots = guess.map(id => {
+      const m = gen3.moves.get(id);
+      return { move: m.name, id: m.id, pp: m.pp, maxpp: m.pp, target: m.target, disabled: false, disabledSource: '', used: false };
+    });
+    old.moveSlots = old.baseMoveSlots.slice();
+    if (known.item === null) old.item = '';
+    if (!known.ability) old.ability = old.baseAbility = Dex.toID(set.ability);
+    const stats = copy.spreadModify(old.species.baseStats, set);
+    old.maxhp = old.baseMaxhp = stats.hp;
+    if (!old.fainted) old.hp = Math.max(1, Math.ceil(hpPct * stats.hp));
+    for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) old.storedStats[k] = old.baseStoredStats[k] = stats[k];
+    old.speed = old.storedStats.spe;
+  });
+  const requestState = copy.requestState;
+  for (const s of copy.sides) s.clearChoice();
+  copy.makeRequest(requestState);
+  const rosters = copy.sides.map(rosterOf);
+  const look = (b, k) => buildView(b, k, SEE_ALL, rosters[1 - k]);
+  const state = copy.toJSON();
+  state.formatid = 'gen3ou'; // same battle rules without re-reading our pool list on every copy
+  const template = JSON.stringify(state);
+  return {
+    newSeed: () => seedOf(rng),
+    foeView: look(copy, 1 - me),
+    /** Plays one choice per side and returns my resulting view. Reuse a seed to compare options on the same dice.
+     *  With a policy, both sides then play on for extraTurns before the view is taken. */
+    step(myChoice, foeChoice, seed = seedOf(rng), policy = null, extraTurns = 0) {
+      const b = Battle.fromJSON(template);
+      b.prng = new PRNG(seed);
+      for (const s of b.sides) for (const p of s.pokemon) resampleTimers(p, b.prng);
+      const ok = b.sides[me].choose(myChoice) && (foeChoice == null || b.sides[1 - me].choose(foeChoice));
+      if (!ok || !b.allChoicesDone()) return null;
+      b.commitChoices();
+      const stop = b.turn + extraTurns;
+      for (let guard = 0; policy && !b.ended && b.turn < stop && guard < 40; guard++) {
+        const views = [0, 1].map(k => b.sides[k].activeRequest?.wait || b.sides[k].isChoiceDone() ? null : look(b, k));
+        views.forEach((v, k) => { if (v && !b.sides[k].choose(v.legal[policy(v)]?.choice ?? 'default')) { b.sides[k].clearChoice(); b.sides[k].autoChoose(); } });
+        if (!b.allChoicesDone()) break;
+        b.commitChoices();
+      }
+      return look(b, me);
+    },
+  };
+}
+function resampleTimers(p, prng) {
+  const redo = s => {
+    if (!s || !s.time) return;
+    const elapsed = Math.max(0, (s.startTime ?? s.time) - s.time);
+    const start = prng.random(Math.min(elapsed + 1, 4) + 1, 6);
+    s.time = Math.max(1, start - elapsed);
+    if (s.startTime) s.startTime = start;
+  };
+  if (p.status === 'slp') redo(p.statusState);
+  redo(p.volatiles.confusion);
+}
+
+/** Plays one match. House bots are pure functions of the view. Each bot is { name, decide(view, ctx) }, where decide returns an index into view.legal. */
+export async function playMatch({ seed, teams, bots, keepLog = false }) {
+  const rng = new PRNG(seed);
+  // Nicknames are dropped: the engine and views identify Pokemon by species.
+  teams = teams.map(t => t.map(s => { const species = gen3.species.get(s.species || s.name).name; return { ...s, species, name: species }; }));
+  const battle = new Battle({
+    format, formatid: format.id, seed: seedOf(rng),
+    p1: { name: 'p1', team: Teams.pack(teams[0]) }, p2: { name: 'p2', team: Teams.pack(teams[1]) },
+  });
+  const reveals = new Reveals();
+  const rosters = battle.sides.map(rosterOf); // species lists shown at team preview
+  let picked = null;
+  const stats = SIDES.map(() => ({ decisions: 0, maxLegal: 0, invalid: 0, errors: 0, ms: 0 }));
+  let guard = 0;
+  while (!battle.ended && battle.turn <= MAX_TURNS && guard++ < 1000) {
+    reveals.update(battle);
+    const picks = await Promise.all([0, 1].map(async me => {
+      const req = battle.sides[me].activeRequest;
+      if (!req || req.wait || battle.sides[me].isChoiceDone()) return null;
+      const view = buildView(battle, me, reveals, rosters[1 - me]);
+      const t = performance.now();
+      let index = 0;
+      stats[me].decisions++;
+      stats[me].maxLegal = Math.max(stats[me].maxLegal, view.legal.length);
+      try {
+        if (view.legal.length > 1) {
+          const rng = rngFor(view);
+          index = await bots[me].decide(view, { rng, sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
+        }
+      } catch (err) { stats[me].errors++; stats[me].lastError = String(err?.stack ?? err); }
+      stats[me].ms += performance.now() - t;
+      return view.legal[index]?.choice ?? view.legal[0]?.choice ?? 'default';
+    }));
+    for (const me of [0, 1]) {
+      if (picks[me] === null) continue;
+      const side = battle.sides[me];
+      if (!side.choose(picks[me])) {
+        stats[me].invalid++;
+        stats[me].lastInvalid = `${picks[me]} :: ${side.choice.error}`;
+        side.clearChoice(); side.autoChoose();
+      }
+    }
+    if (battle.allChoicesDone()) battle.commitChoices();
+    picked ??= battle.sides.map(s => s.pokemon.map(p => p.name));
+  }
+  const left = battle.sides.map(s => s.pokemon.reduce((n, p) => n + (p.fainted ? 0 : 1 + p.hp / p.maxhp / 10), 0));
+  let winner = battle.ended ? SIDES.indexOf(battle.winner) : -1;
+  const capped = !battle.ended;
+  if (capped) winner = left[0] === left[1] ? -1 : left[0] > left[1] ? 0 : 1; // most Pokemon, then most HP
+  const result = { winner, capped, turns: Math.min(battle.turn, MAX_TURNS), left, picked, stats };
+  if (keepLog) result.log = battle.log.slice();
+  battle.destroy();
+  return result;
+}
