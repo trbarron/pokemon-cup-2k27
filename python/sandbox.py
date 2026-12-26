@@ -1,0 +1,324 @@
+"""
+sandbox.py: validation and guarded loading of submitted bot code.
+
+Adapted from the Camel Up Cup's lambda/sandbox.py. Defense is layered:
+  1. AST validation: only allowlisted imports, no exec/eval/open/dunder access.
+  2. Guarded execution: restricted builtins, and allowlisted modules are handed
+     out as read-only views without their private names or nested modules.
+  3. Per-move wall-clock timer (SIGALRM) enforcing the 5s house rule.
+
+This catches mistakes and casual cheating. It is not a security boundary:
+run other people's bots inside a locked-down container.
+"""
+
+import ast
+import builtins as _builtins
+import importlib
+import inspect
+import random as _random
+import signal
+import sys
+import types
+
+# Same list as Camel Up, minus time and uuid: matches must replay identically.
+ALLOWED_IMPORTS = {
+    "math", "random", "itertools", "functools", "collections", "heapq",
+    "bisect", "statistics", "operator", "copy", "hashlib",
+    "dataclasses", "enum", "typing", "string", "array", "decimal", "fractions",
+    # Game modules bots are documented to use.
+    "pokemoncup", "playerinterface",
+    "__future__",
+}
+ALLOWED_SUBMODULES = {"collections.abc"}
+MAX_BOT_FILE_BYTES = 256 * 1024  # four times the Camel Up limit
+
+BANNED_NAMES = {
+    "exec", "eval", "compile", "open", "input", "breakpoint", "__import__",
+    "globals", "locals", "vars", "memoryview", "exit", "quit", "help",
+}
+
+# Non-dunder attributes that lead from a frame or generator back to real globals.
+BANNED_ATTRS = {
+    "f_globals", "f_locals", "f_builtins", "f_back", "tb_frame", "gi_frame",
+    "cr_frame", "ag_frame", "gi_code", "cr_code", "ag_code",
+}
+
+SAFE_BUILTIN_NAMES = [
+    "abs", "all", "any", "bin", "bool", "bytearray", "bytes", "callable",
+    "chr", "classmethod", "complex", "dict", "divmod", "enumerate", "filter",
+    "float", "format", "frozenset", "hash", "hex",
+    "id", "int", "isinstance", "issubclass", "iter", "len", "list", "map",
+    "max", "min", "next", "object", "oct", "ord", "pow", "print", "property",
+    "range", "repr", "reversed", "round", "set", "slice", "sorted",
+    "staticmethod", "str", "sum", "super", "tuple", "type", "zip",
+    # Exceptions bots legitimately raise/catch. BaseException / KeyboardInterrupt /
+    # GeneratorExit are deliberately omitted so a bot cannot swallow MoveTimeout
+    # or bypass `except Exception` in the runner.
+    "ArithmeticError", "AssertionError", "AttributeError",
+    "Exception", "IndexError", "KeyError",
+    "LookupError", "NameError", "NotImplementedError", "OverflowError",
+    "RecursionError", "RuntimeError", "StopIteration", "TypeError",
+    "ValueError", "ZeroDivisionError",
+    "True", "False", "None", "NotImplemented", "Ellipsis",
+]
+
+
+class BotValidationError(Exception):
+    """Submitted code failed static validation. str() is the human reason."""
+
+
+class MoveTimeout(BaseException):
+    """A bot exceeded the per-move time limit.
+
+    Inherits from BaseException (not Exception) so `except Exception:` inside a
+    bot cannot swallow the alarm.
+    """
+
+
+def _is_dunder_name(name):
+    return not isinstance(name, str) or name in BANNED_ATTRS or (name.startswith("__") and name.endswith("__"))
+
+
+def _guarded_getattr(obj, name, *default):
+    if _is_dunder_name(name):
+        raise AttributeError(f"dunder attribute access ({name!r}) is not allowed")
+    return _builtins.getattr(obj, name, *default)
+
+
+def _guarded_hasattr(obj, name):
+    if _is_dunder_name(name):
+        return False
+    return _builtins.hasattr(obj, name)
+
+
+def _guarded_setattr(obj, name, value):
+    if _is_dunder_name(name):
+        raise AttributeError(f"dunder attribute access ({name!r}) is not allowed")
+    return _builtins.setattr(obj, name, value)
+
+
+class _ReadOnlyModule:
+    """Immutable view over a game module so bots can call helpers without
+    mutating live engine globals or monkey-patching shared classes."""
+
+    def __init__(self, mod_name, exports):
+        object.__setattr__(self, "_mod_name", mod_name)
+        object.__setattr__(self, "_exports", dict(exports))
+
+    def __getattr__(self, name):
+        exports = object.__getattribute__(self, "_exports")
+        if name in exports:
+            return exports[name]
+        raise AttributeError(
+            f"module '{object.__getattribute__(self, '_mod_name')}' has no attribute '{name}'"
+        )
+
+    def __setattr__(self, name, value):
+        raise AttributeError(
+            f"module '{object.__getattribute__(self, '_mod_name')}' is read-only"
+        )
+
+    def __delattr__(self, name):
+        raise AttributeError(
+            f"module '{object.__getattribute__(self, '_mod_name')}' is read-only"
+        )
+
+
+class _SeededRandom(_random.Random):
+    """random.Random, except an unseeded instance draws its seed from the
+    per-decision generator instead of the operating system."""
+
+    def __init__(self, x=None):
+        super().__init__(x)
+
+    def seed(self, a=None, version=2):
+        super().seed(_random.getrandbits(64) if a is None else a, version)
+
+
+def _public_proxy(mod_name):
+    """Read-only view of a stdlib module. Private names and nested modules are
+    dropped, so random._os or collections._sys can't be used to escape."""
+    mod = importlib.import_module(mod_name)
+    exports = {
+        n: v for n, v in vars(mod).items()
+        if not n.startswith("_") and not isinstance(v, types.ModuleType)
+    }
+    if mod_name == "random":
+        exports.pop("SystemRandom", None)
+        exports["Random"] = _SeededRandom
+        exports["seed"] = lambda a=None, version=2: _random.seed(_random.getrandbits(64) if a is None else a, version)
+    exports["__all__"] = [n for n in getattr(mod, "__all__", exports) if n in exports]
+    if mod_name == "collections":
+        exports["abc"] = _public_proxy("collections.abc")
+    return _ReadOnlyModule(mod_name, exports)
+
+
+def _safe_game_proxy():
+    import pokemoncup as _p
+    return _ReadOnlyModule("pokemoncup", {n: getattr(_p, n) for n in _p.__all__})
+
+
+def _safe_playerinterface_proxy():
+    class _BotPlayerInterface:
+        def move(self):
+            raise NotImplementedError("Should have implemented this")
+
+    return _ReadOnlyModule("playerinterface", {"PlayerInterface": _BotPlayerInterface})
+
+
+def validate_bot_source(code, expected_class=None):
+    """
+    Statically validate submitted bot source. Returns the bot class name.
+    Raises BotValidationError with a submitter-friendly reason.
+    """
+    if len(code.encode("utf-8")) > MAX_BOT_FILE_BYTES:
+        raise BotValidationError(f"bot file is too large (max {MAX_BOT_FILE_BYTES // 1024} KB)")
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        raise BotValidationError(f"Python syntax error on line {e.lineno}: {e.msg}")
+
+    move_classes = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root not in ALLOWED_IMPORTS or ("." in alias.name and alias.name not in ALLOWED_SUBMODULES):
+                    raise BotValidationError(
+                        f"import of '{alias.name}' is not allowed "
+                        f"(allowed: {', '.join(sorted(ALLOWED_IMPORTS - {'__future__'}))})"
+                    )
+        elif isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if node.level != 0 or root not in ALLOWED_IMPORTS or (
+                    "." in node.module and node.module not in ALLOWED_SUBMODULES):
+                raise BotValidationError(
+                    f"import from '{node.module or '.'}' is not allowed "
+                    f"(allowed: {', '.join(sorted(ALLOWED_IMPORTS - {'__future__'}))})"
+                )
+        elif isinstance(node, ast.Name):
+            if node.id in BANNED_NAMES:
+                raise BotValidationError(f"use of '{node.id}' is not allowed")
+        elif isinstance(node, ast.Attribute):
+            # Blocks sandbox escapes via __globals__ / __subclasses__ / etc.
+            # Name-mangled privates (self.__cache) don't end in '__' so pass.
+            if node.attr.startswith("__") and node.attr.endswith("__"):
+                raise BotValidationError(
+                    f"dunder attribute access ('.{node.attr}') is not allowed"
+                )
+            if node.attr in BANNED_ATTRS:
+                raise BotValidationError(f"use of '.{node.attr}' is not allowed")
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "move":
+                    move_classes.append(node.name)
+
+    if not move_classes:
+        raise BotValidationError(
+            "no bot class found: the file must define a class with a "
+            "move(player, gamestate) method"
+        )
+
+    if expected_class and expected_class in move_classes:
+        return expected_class
+    return move_classes[-1]
+
+
+def load_bot_class(code, class_name):
+    """
+    Exec validated source in a restricted namespace and return the bot class.
+    Raises BotValidationError if execution fails or the class is missing.
+    """
+    proxies = {}
+
+    def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+        root = name.split(".")[0]
+        if level != 0 or root not in ALLOWED_IMPORTS or ("." in name and name not in ALLOWED_SUBMODULES):
+            raise ImportError(f"import of '{name}' is not allowed")
+        # "import a.b" binds a, while "from a.b import c" needs a.b itself.
+        target = name if fromlist else root
+        if target not in proxies:
+            proxies[target] = (
+                _safe_game_proxy() if target == "pokemoncup"
+                else _safe_playerinterface_proxy() if target == "playerinterface"
+                else _public_proxy(target)
+            )
+        return proxies[target]
+
+    safe_builtins = {n: getattr(_builtins, n) for n in SAFE_BUILTIN_NAMES if hasattr(_builtins, n)}
+    safe_builtins["getattr"] = _guarded_getattr
+    safe_builtins["hasattr"] = _guarded_hasattr
+    safe_builtins["setattr"] = _guarded_setattr
+    safe_builtins["__import__"] = guarded_import
+    safe_builtins["__build_class__"] = _builtins.__build_class__
+
+    namespace = {"__builtins__": safe_builtins, "__name__": "submitted_bot"}
+    # dataclasses looks up a class's module by name, so give it an empty one.
+    sys.modules["submitted_bot"] = types.ModuleType("submitted_bot")
+
+    try:
+        exec(compile(code, "<submitted_bot>", "exec"), namespace)  # noqa: S102 — sandboxed on purpose
+    except Exception as e:
+        raise BotValidationError(f"bot code failed to execute: {type(e).__name__}: {e}")
+
+    cls = namespace.get(class_name)
+    if cls is None or not isinstance(cls, type):
+        raise BotValidationError(f"class '{class_name}' not found after executing the file")
+    return cls
+
+
+def _sanitize_action(result):
+    """Materialize a plain list of exact ints while still under the move timer,
+    preventing hostile __index__/__len__ objects or huge lists from escaping."""
+    if type(result) not in (list, tuple) or not (2 <= len(result) <= 5) or not all(type(x) is int for x in result):
+        raise ValueError("move() must return a list of ints from g.legal_actions, such as [0, 1]")
+    return list(result)
+
+
+class TimedBot:
+    """
+    Wraps a bot class with a per-move SIGALRM wall-clock limit. The engine
+    treats raised Exceptions like any bot crash (it plays the first legal
+    choice) and counts timeouts separately.
+
+    Both Camel Up styles work: move(player, g), called on the class, and
+    move(self, player, g), called on one instance kept for the whole match.
+    """
+
+    def __init__(self, cls, limit_s=5.0):
+        params = len(inspect.signature(cls.move).parameters)
+        self._target = cls() if params == 3 else cls
+        self.limit_s = limit_s
+        self.timeouts = 0
+
+    def move(self, player, g):
+        timed_out = False
+
+        def _on_alarm(signum, frame):
+            nonlocal timed_out
+            timed_out = True
+            raise MoveTimeout()
+
+        previous = signal.signal(signal.SIGALRM, _on_alarm)
+        # Repeating interval (50 ms) so even a bare `except:` cannot silently
+        # eat a single-shot alarm and keep running indefinitely.
+        signal.setitimer(signal.ITIMER_REAL, self.limit_s, 0.05)
+        try:
+            result = self._target.move(player, g)
+            if timed_out:
+                raise MoveTimeout()
+            return _sanitize_action(result)
+        except MoveTimeout:
+            self.timeouts += 1
+            raise RuntimeError("move timed out") from None
+        except SystemExit:
+            raise
+        except BaseException as e:
+            if timed_out:
+                self.timeouts += 1
+                raise RuntimeError("move timed out") from None
+            raise RuntimeError(f"bot raised {type(e).__name__}: {e}") from None
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)

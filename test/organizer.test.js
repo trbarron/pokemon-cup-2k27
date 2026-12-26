@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Ledger, loadCup, lock, publish, schedule, standings } from '../src/organizer.js';
+import { cupPlayer } from '../src/cup-player.js';
+
+const entry = (name, bot = 'random', squad = 'Kanto') => ({ name, bot, squad });
+const cupDir = (settings = {}) => { const d = mkdtempSync(join(tmpdir(), 'cup-')); writeFileSync(join(d, 'cup.json'), JSON.stringify({ name: 'Test', seed: 's', gamesPerPairing: 2, entries: [entry('Ann1'), entry('Bob1', 'maxdamage'), entry('Cat1', resolve('bots/StarterStan.py'), 'Power')], ...settings })); return d; };
+const cli = (...args) => { const child = spawn('node', ['scripts/cup.js', ...args]); let out = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => out += d); return { child, done: new Promise(ok => child.on('exit', code => ok({ code, out }))) }; };
+const results = d => readFileSync(join(d, 'results.jsonl'), 'utf8').trim().split('\n').slice(1).map(l => { const { slowestMs, ...r } = JSON.parse(l); return JSON.stringify(r); }).sort();
+
+test('the schedule is balanced for any size', () => {
+  for (const n of [2, 3, 7]) for (const per of [2, 6]) {
+    const games = schedule(n, per), played = Array(n).fill(0), first = Array(n).fill(0);
+    assert.equal(new Set(games.map(g => g.id)).size, games.length);
+    for (const g of games) { first[g.sides[0]]++; g.sides.forEach(e => played[e]++); }
+    assert.ok(played.every(x => x === (n - 1) * per)); assert.ok(first.every(x => x === (n - 1) * per / 2));
+  }
+});
+test('standings count ties as half and share ranks', () => {
+  const games = schedule(3, 2), z = { bad: [0, 0], timeouts: [0, 0] };
+  const rec = new Map(games.map(g => [g.id, { id: g.id, winner: null, ...z }]));
+  rec.set('0-1-0', { id: '0-1-0', winner: 0, ...z }); rec.set('0-1-1', { id: '0-1-1', winner: 1, ...z }); // entry 0 is side 1 here
+  const t = standings(['Ann1', 'Bob1', 'Cat1'], games, rec);
+  assert.deepEqual(t.rows.map(r => [r.name, r.rank, r.winRate]), [['Ann1', 1, 0.75], ['Cat1', 2, 0.5], ['Bob1', 3, 0.25]]);
+  assert.equal(t.rows[0].against.Bob1.points, 2);
+  rec.delete('0-1-0');
+  assert.throws(() => publish('/dev/null', {}, standings(['Ann1', 'Bob1', 'Cat1'], games, rec)), /Only 5 of 6/);
+});
+test('bad settings are all reported together', () => {
+  const d = cupDir({ gamesPerPairing: 3, models: {}, entries: [entry('x'), entry('Same', '../../etc/passwd'), entry('same', 'random', 'Nowhere')] });
+  assert.throws(() => loadCup(d), err => ['even number', '3 to 24', 'no bot called', 'used twice', 'no squad called', 'maxSpendUsd'].every(s => err.message.includes(s)));
+});
+test('a cup killed mid-run and resumed gives the same results as one left alone', async () => {
+  const settings = { gamesPerPairing: 30 }, a = cupDir(settings), b = cupDir(settings);
+  const whole = cli('run', a, '2');
+  let kills = 0;
+  for (; kills < 3; kills++) {
+    const before = existsSync(join(b, 'results.jsonl')) ? results(b).length : 0, run = cli('run', b, '2');
+    while (run.child.exitCode === null && (existsSync(join(b, 'results.jsonl')) ? readFileSync(join(b, 'results.jsonl'), 'utf8').split('\n').length - 2 : 0) < before + 8) await new Promise(ok => setTimeout(ok, 5));
+    run.child.kill('SIGKILL'); await run.done;
+  }
+  const last = await cli('run', b, '2').done;
+  assert.equal(last.code, 0, last.out); assert.equal((await whole.done).code, 0);
+  assert.deepEqual(results(b), results(a)); assert.equal(results(a).length, 90);
+  assert.equal((await cli('audit', b, '10').done).code, 0);
+});
+test('results from different settings or code are refused', async () => {
+  const d = cupDir();
+  assert.equal((await cli('run', d).done).code, 0);
+  writeFileSync(join(d, 'cup.json'), readFileSync(join(d, 'cup.json'), 'utf8').replace('"s"', '"other"'));
+  const r = await cli('run', d).done;
+  assert.equal(r.code, 1); assert.match(r.out, /different code, bots, squads or settings/);
+});
+test('two organizers cannot share a cup, and a stale lock is cleared', () => {
+  const p = join(cupDir(), 'cup.lock'), release = lock(p);
+  assert.throws(() => lock(p), /already being run/); release();
+  writeFileSync(p, '999999999'); lock(p)();
+  assert.ok(!existsSync(p));
+});
+test('a ledger refuses to record a game twice', () => {
+  const l = new Ledger(join(cupDir(), 'r.jsonl'), 'x'); l.append({ id: '0-1-0' });
+  assert.throws(() => l.append({ id: '0-1-0' }), /already has a result/); l.close();
+});
+test('a cup with models needs headroom, records calls, and replays them for free', async () => {
+  const d = cupDir({ models: { maxSpendUsd: 0.01 } });
+  writeFileSync(join(d, 'Asks.py'), 'import pokemoncup as cup\nclass Asks:\n    def move(player, g):\n        a = cup.ask_jev(str(g.turn), [str(x) for x in g.legal_actions])\n        return g.legal_actions[a[0]] if a else g.legal_actions[0]\n');
+  const cup = loadCup(d); cup.entries[0].bot = join(d, 'Asks.py');
+  let live = 0;
+  const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0] }; };
+  const game = schedule(3, 2)[0], first = await (await cupPlayer(cup, { provider }))(game);
+  assert.equal(first.record.calls[0].length, 5); assert.equal(live, 5);
+  const again = await (await cupPlayer(cup, { provider }))(game, { tape: first.record.calls });
+  assert.equal(live, 5); assert.deepEqual(again.record.picked, first.record.picked); assert.equal(again.record.turns, first.record.turns);
+});

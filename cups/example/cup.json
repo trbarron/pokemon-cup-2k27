@@ -1,0 +1,11 @@
+{
+  "name": "Example Cup",
+  "seed": "change me",
+  "gamesPerPairing": 10,
+  "entries": [
+    { "name": "StarterStan", "author": "House", "bot": "../../bots/StarterStan.py", "squad": "Kanto" },
+    { "name": "HeuristicHank", "author": "House", "bot": "heuristic", "squad": "Power" },
+    { "name": "MaxDamageMax", "author": "House", "bot": "maxdamage", "squad": "../../squads/example.txt" },
+    { "name": "RandomRandy", "author": "House", "bot": "random", "squad": "Control" }
+  ]
+}

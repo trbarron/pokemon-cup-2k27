@@ -5,7 +5,7 @@
 ## What you submit
 
 - **A squad:** six different Pokémon from the [species pool](docs/species-pool.md). You choose every move, item, ability, nature and EV spread. Send it as a Showdown text export, like [this example](squads/example.txt).
-- **A bot:** code that receives what your side can see and picks one legal choice.
+- **A bot:** one Python file that receives what your side can see and picks one legal choice. See [writing a bot](docs/writing-a-bot.md).
 
 You may use a starter team with your own bot, or a house bot with your own squad. The sets in the species pool are only defaults for house bots and starter teams.
 
@@ -21,18 +21,31 @@ You may use a starter team with your own bot, or a house bot with your own squad
 
 ## How the Cup is scored
 
-- Every entry plays every other entry many times. The number of games is set before entries open.
+- Every entry plays every other entry the same number of times. The plan is two games per pairing, going first once each.
 - Your bot always plays your own squad, so building and battling both count.
 - Entries are ranked by overall win rate. There is one winner.
 
 ## Bot rules
 
 - **Legal choices only.** The engine lists them. An invalid answer or crash plays the first legal choice for that decision.
-- **Deterministic.** The same view must always give the same choice. Use the random generator the engine passes in, which is seeded from the view.
-- **No outside calls.** Bots cannot use the network or call models.
-- **Time limit:** proposed at 5 seconds per decision, as in the Camel Up Cup. Not enforced yet.
+- **Repeatable.** The same match must play out the same way every time. Python's `random` is seeded for you. Model answers are saved, and replays reuse them.
+- **Notes.** A bot can keep notes from turn to turn. Each match starts fresh.
+- **Model calls.** Each bot can make 1 call to Claude Opus, 3 to Claude Sonnet and 5 to Jev per game. See the limits below.
+- **No other outside calls.** Bots can't use the network.
+- **Pure Python, one file, up to 256 KB.** Compiled code and extra packages aren't available.
+- **Time limit:** 5 seconds per decision, as in the Camel Up Cup. Waiting for a model doesn't count. A late bot's first legal choice is played.
 - You may use the supplied damage estimator and battle sandbox. The sandbox replaces hidden information with public guesses.
+
+## Model limits
+
+| Model | Calls per game | Input per call | Output per call |
+|---|---|---|---|
+| Claude Opus | 1 | 24,000 bytes, about 8,000 tokens | 4,000 tokens, including thinking |
+| Claude Sonnet | 3 | 12,000 bytes, about 4,000 tokens | 2,000 tokens, including thinking |
+| Jev | 5 | 12,000 bytes, about 4,000 tokens | One pick from up to 255 options |
+
+A call can come back empty, so every bot needs a plan without it.
 
 ## Needed before entries open
 
-- A Python bot interface and isolated containers for submitted code.
+- Isolated containers for submitted code. The Python checks catch mistakes and casual cheating, but they aren't a security boundary.

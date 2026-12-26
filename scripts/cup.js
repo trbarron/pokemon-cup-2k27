@@ -1,0 +1,83 @@
+// npm run cup -- check <folder>                 validate the settings, squads and bots, with one test game each
+// npm run cup -- run <folder> [workers]         play every remaining game; safe to stop and run again
+// npm run cup -- standings <folder>             show the table so far
+// npm run cup -- replay <folder> <game> [file]  replay a finished game and save its Showdown log
+// npm run cup -- audit <folder> [percent]       replay a sample of finished games and compare results
+import { existsSync, writeFileSync } from 'node:fs';
+import { Ledger, cupPaths, fingerprint, loadCup, lock, publish, runGames, schedule, standings } from '../src/organizer.js';
+import { cupPlayer, pool } from '../src/cup-player.js';
+import { MAX_COST_PER_GAME, costOf, liveProvider } from '../src/models.js';
+
+const [command, dir, ...rest] = process.argv.slice(2);
+const usage = 'usage: npm run cup -- check|run|standings|replay|audit <folder>';
+const same = (a, b) => ['winner', 'turns', 'capped'].every(k => a[k] === b[k]) && JSON.stringify(a.picked) === JSON.stringify(b.picked);
+
+async function main() {
+  if (!dir || !['check', 'run', 'standings', 'replay', 'audit'].includes(command)) throw new Error(usage);
+  const cup = loadCup(dir), paths = cupPaths(dir), names = cup.entries.map(e => e.name);
+  const games = schedule(names.length, cup.gamesPerPairing);
+  const show = table => {
+    console.log(`${cup.name}: ${table.played} of ${table.total} games${table.complete ? '' : ' (provisional)'}`);
+    console.table(table.rows.map(r => ({ rank: r.rank, name: r.name, 'win %': (100 * r.winRate).toFixed(1), wins: r.wins, losses: r.losses, ties: r.ties, 'bad choices': r.badChoices, timeouts: r.timeouts })));
+  };
+  if (command === 'check') {
+    const play = await cupPlayer(cup);
+    for (const [e, name] of names.entries()) {
+      const game = games.find(g => g.sides[0] === e);
+      const { record, result } = await play(game);
+      console.log(`${record.bad[0] ? 'FAIL' : 'ok  '} ${name}${record.bad[0] ? `: ${(result.stats[0].lastError ?? result.stats[0].lastInvalid).split('\n')[0]}` : ''}`);
+      if (record.bad[0]) process.exitCode = 1;
+    }
+    return console.log(`${names.length} entries, ${games.length} games`);
+  }
+  if (command !== 'run' && !existsSync(paths.results)) throw new Error('No games have been played yet');
+  const release = lock(paths.lock);
+  try {
+    const ledger = new Ledger(paths.results, fingerprint(cup));
+    if (command === 'run') {
+      const workers = Number(rest[0] ?? 2);
+      if (!Number.isInteger(workers) || workers < 1) throw new Error('workers must be a whole number, 1 or more');
+      if (cup.models) {
+        await liveProvider(); // fail now, not in game one, if a key is missing
+        const spent = [...ledger.records.values()].reduce((s, r) => s + costOf(r.calls.flat()), 0), left = games.length - ledger.records.size;
+        const most = spent + left * MAX_COST_PER_GAME;
+        console.log(`Model calls: $${spent.toFixed(2)} spent, at most about $${most.toFixed(2)} by the end (limit $${cup.models.maxSpendUsd})`);
+        if (most > cup.models.maxSpendUsd) throw new Error('That could go over maxSpendUsd. Raise it, or play fewer games.');
+      }
+      const crew = pool(dir);
+      const stop = () => { crew.close(); release(); process.exit(130); };
+      process.once('SIGINT', stop); process.once('SIGTERM', stop);
+      let last = 0;
+      try {
+        await runGames({ games, ledger, workers, play: crew.play, onEvent: e => {
+          if (e.type === 'lost') console.log('A worker stopped. Its game will be played again.');
+          if (Date.now() - last > 5000) { last = Date.now(); console.log(`${e.done.length} of ${games.length} games`); }
+        } });
+      } finally { crew.close(); }
+      const table = standings(names, games, ledger.records);
+      publish(paths.standings, cup, table);
+      show(table);
+    } else if (command === 'standings') show(standings(names, games, ledger.records));
+    else {
+      const play = await cupPlayer(cup);
+      if (command === 'replay') {
+        const game = games.find(g => g.id === rest[0]), record = ledger.records.get(rest[0]);
+        if (!record) throw new Error(`No finished game called ${rest[0]}. Games look like ${games[0].id}.`);
+        const again = await play(game, { keepLog: true, tape: record.calls });
+        if (!same(record, again.record)) throw new Error('The replay ended differently from the recorded game');
+        const file = rest[1] ?? `${game.id}.log`;
+        writeFileSync(file, again.result.log.join('\n') + '\n');
+        console.log(`${game.sides.map(e => names[e]).join(' v ')}: ${record.winner === null ? 'tie' : `${names[game.sides[record.winner]]} won`} in ${record.turns} turns. Log saved to ${file}`);
+      } else {
+        const finished = games.filter(g => ledger.records.has(g.id)), step = Math.max(1, Math.round(100 / Number(rest[0] ?? 5)));
+        const sample = finished.filter((_, i) => i % step === 0);
+        const wrong = [];
+        for (const g of sample) if (!same(ledger.records.get(g.id), (await play(g, { tape: ledger.records.get(g.id).calls })).record)) wrong.push(g.id);
+        if (wrong.length) throw new Error(`${wrong.length} of ${sample.length} replays differ: ${wrong.join(', ')}`);
+        console.log(`${sample.length} games replayed, all match`);
+      }
+    }
+    ledger.close();
+  } finally { release(); }
+}
+main().catch(err => { console.error(err.message); process.exitCode = 1; });

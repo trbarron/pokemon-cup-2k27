@@ -1,5 +1,5 @@
 #!/bin/sh
-# Repeats the trials in docs/trials.md with three workers (about 10 minutes on four cores).
+# Repeats the trials in docs/trials.md with three workers (about 8 minutes on four cores).
 cd "$(dirname "$0")/.." || exit 1
 t="nice node scripts/trials.js"
 $t ladder maxdamage random 6 3 && $t ladder heuristic random 6 3 && $t ladder heuristic maxdamage 20 3 &&

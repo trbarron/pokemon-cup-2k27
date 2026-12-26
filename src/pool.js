@@ -1,12 +1,12 @@
 // The season pool. Gen 1 first, then Gen 2, then Gen 3. Includes some Pokemon that can still evolve.
 export const POOL = {
-  1: ['Arbok', 'Arcanine', 'Blastoise', 'Clefable', 'Dewgong', 'Electabuzz', 'Electrode',
+  1: ['Arbok', 'Arcanine', 'Blastoise', 'Charizard', 'Clefable', 'Dewgong', 'Electabuzz', 'Electrode',
     'Haunter', 'Hitmonlee', 'Hypno', 'Kabutops', 'Kangaskhan', 'Lapras', 'Magmar', 'Mr. Mime', 'Nidoking',
     'Nidoqueen', 'Ninetales', 'Omastar', 'Persian', 'Pidgeot', 'Pinsir', 'Poliwrath', 'Primeape', 'Raichu',
-    'Rapidash', 'Sandslash', 'Scyther', 'Venomoth', 'Victreebel'],
-  2: ['Ampharos', 'Azumarill', 'Bayleef', 'Croconaw', 'Elekid', 'Furret', 'Girafarig', 'Gligar', 'Granbull', 'Hitmontop', 'Lanturn', 'Mantine',
-    'Misdreavus', 'Piloswine', 'Politoed', 'Quagsire', 'Quilava', 'Sneasel', 'Stantler', 'Togetic', 'Xatu'],
-  3: ['Absol', 'Aggron', 'Altaria', 'Banette', 'Camerupt', 'Grovyle', 'Meditite', 'Minun', 'Plusle', 'Sableye', 'Shiftry', 'Vibrava', 'Vigoroth'],
+    'Rapidash', 'Sandslash', 'Scyther', 'Venomoth', 'Venusaur', 'Victreebel'],
+  2: ['Ampharos', 'Azumarill', 'Elekid', 'Furret', 'Girafarig', 'Gligar', 'Granbull', 'Hitmontop', 'Lanturn', 'Mantine',
+    'Misdreavus', 'Piloswine', 'Politoed', 'Quagsire', 'Sneasel', 'Stantler', 'Togetic', 'Xatu'],
+  3: ['Absol', 'Aggron', 'Altaria', 'Banette', 'Camerupt', 'Meditite', 'Minun', 'Plusle', 'Sableye', 'Shiftry', 'Vibrava', 'Vigoroth'],
 };
 export const SPECIES = Object.values(POOL).flat();
 export const PICK = 4;

@@ -14,6 +14,7 @@ const RAW = `
 Arbok|Leftovers|Intimidate|tankA|Sludge Bomb, Earthquake, Rock Slide, Glare
 Arcanine|Leftovers|Intimidate|mix|Fire Blast, Extreme Speed, Crunch, Toxic
 Blastoise|Leftovers|Torrent|bulk|Surf, Ice Beam, Toxic, Rapid Spin
+Charizard|Charcoal|Blaze|mix|Fire Blast, Earthquake, Dragon Claw, Aerial Ace
 Clefable|Leftovers|Cute Charm|bulk|Calm Mind, Ice Beam, Thunderbolt, Soft-Boiled
 Dewgong|Leftovers|Thick Fat|bulk|Surf, Ice Beam, Toxic, Protect
 Electabuzz|Magnet|Static|spa|Thunderbolt, Ice Punch, Fire Punch, Cross Chop
@@ -40,11 +41,10 @@ Rapidash|Charcoal|Flash Fire|spa|Fire Blast, Solar Beam, Sunny Day, Toxic
 Sandslash|Leftovers|Sand Veil|tankA|Swords Dance, Earthquake, Rock Slide, Rapid Spin
 Scyther|Leftovers|Swarm|atk|Swords Dance, Aerial Ace, Silver Wind, Quick Attack
 Venomoth|Leftovers|Shield Dust|spa|Sleep Powder, Psychic, Sludge Bomb, Signal Beam
+Venusaur|Leftovers|Overgrow|tankA|Sleep Powder, Swords Dance, Sludge Bomb, Synthesis
 Victreebel|Leftovers|Chlorophyll|tankA|Sleep Powder, Swords Dance, Sludge Bomb, Synthesis
 Ampharos|Magnet|Static|tankS|Thunderbolt, Fire Punch, Thunder Wave, Toxic
 Azumarill|Choice Band|Huge Power|tankA|Return, Double-Edge, Brick Break, Surf
-Bayleef|Leftovers|Overgrow|bulk|Giga Drain, Body Slam, Toxic, Synthesis
-Croconaw|Leftovers|Torrent|tankS|Surf, Ice Beam, Rock Slide, Toxic
 Elekid|Magnet|Static|spa|Thunderbolt, Ice Punch, Cross Chop, Thunder Wave
 Furret|Choice Band|Keen Eye|atk|Return, Double-Edge, Shadow Ball, Brick Break
 Girafarig|Leftovers|Early Bird|spa|Calm Mind, Psychic, Thunderbolt, Thunder Wave
@@ -57,7 +57,6 @@ Misdreavus|Leftovers|Levitate|spa|Calm Mind, Thunderbolt, Psychic, Toxic
 Piloswine|Leftovers|Oblivious|tankA|Earthquake, Ice Beam, Rock Slide, Toxic
 Politoed|Leftovers|Water Absorb|bulk|Surf, Ice Beam, Hypnosis, Toxic
 Quagsire|Leftovers|Water Absorb|tankA|Earthquake, Ice Beam, Toxic, Protect
-Quilava|Charcoal|Blaze|spa|Fire Blast, Flamethrower, Brick Break, Toxic
 Sneasel|Choice Band|Inner Focus|atk|Return, Double-Edge, Shadow Ball, Brick Break
 Stantler|Silk Scarf|Intimidate|atk|Return, Earthquake, Shadow Ball, Hypnosis
 Togetic|Leftovers|Serene Grace|bulk|Seismic Toss, Toxic, Thunder Wave, Soft-Boiled
@@ -67,7 +66,6 @@ Aggron|Choice Band|Rock Head|tankA|Rock Slide, Double-Edge, Earthquake, Brick Br
 Altaria|Leftovers|Natural Cure|atk|Dragon Dance, Return, Earthquake, Rest
 Banette|Spell Tag|Insomnia|atk|Shadow Ball, Double-Edge, Will-O-Wisp, Knock Off
 Camerupt|Leftovers|Magma Armor|tankA|Earthquake, Fire Blast, Rock Slide, Explosion
-Grovyle|Miracle Seed|Overgrow|spa|Leaf Blade, Dragon Breath, Crunch, Toxic
 Meditite|Leftovers|Pure Power|atk|Brick Break, Shadow Ball, Return, Fake Out
 Minun|Leftovers|Minus|spa|Thunderbolt, Toxic, Protect, Thunder Wave
 Plusle|Leftovers|Plus|spa|Thunderbolt, Toxic, Protect, Wish
@@ -89,7 +87,7 @@ export const SETS = Object.fromEntries(RAW.trim().split('\n').map(line => {
 // The most even foursome found with the heuristic bot on both sides (worst matchup about 73-27).
 export const TEAMS = {
   Kanto: ['Arcanine', 'Pidgeot', 'Blastoise', 'Raichu', 'Pinsir', 'Nidoqueen'],
-  Johto: ['Politoed', 'Stantler', 'Misdreavus', 'Gligar', 'Elekid', 'Quilava'],
+  Johto: ['Politoed', 'Stantler', 'Misdreavus', 'Gligar', 'Elekid', 'Lanturn'],
   Power: ['Arcanine', 'Lapras', 'Electabuzz', 'Scyther', 'Nidoking', 'Hypno'],
   Control: ['Togetic', 'Blastoise', 'Venomoth', 'Quagsire', 'Arcanine', 'Hypno'],
 };

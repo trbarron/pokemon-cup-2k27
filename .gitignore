@@ -1,3 +1,9 @@
 node_modules/
 results/*.jsonl
 .env
+cups/*/results.jsonl
+cups/*/cup.lock
+cups/*/standings.json
+verify/.tools/
+__pycache__/
+*.log

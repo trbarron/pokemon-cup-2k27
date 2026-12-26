@@ -191,7 +191,15 @@ function resampleTimers(p, prng) {
 }
 
 /** Plays one match. House bots are pure functions of the view. Each bot is { name, decide(view, ctx) }, where decide returns an index into view.legal. */
-export async function playMatch({ seed, teams, bots, keepLog = false }) {
+export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns = MAX_TURNS, onEvent = null, models = [] }) {
+  // A bot with open() gets a fresh player for each match, such as a Python process.
+  const players = [];
+  try {
+    for (const [i, b] of bots.entries()) players.push(b.open ? await b.open(i, models[i]) : b);
+    return await runMatch({ seed, teams, bots: players, keepLog, maxTurns, onEvent });
+  } finally { for (const p of players) p.close?.(); }
+}
+async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
   const rng = new PRNG(seed);
   // Nicknames are dropped: the engine and views identify Pokemon by species.
   teams = teams.map(t => t.map(s => { const species = gen3.species.get(s.species || s.name).name; return { ...s, species, name: species }; }));
@@ -202,16 +210,20 @@ export async function playMatch({ seed, teams, bots, keepLog = false }) {
   const reveals = new Reveals();
   const rosters = battle.sides.map(rosterOf); // species lists shown at team preview
   let picked = null;
-  const stats = SIDES.map(() => ({ decisions: 0, maxLegal: 0, invalid: 0, errors: 0, ms: 0 }));
-  let guard = 0;
-  while (!battle.ended && battle.turn <= MAX_TURNS && guard++ < 1000) {
+  const stats = SIDES.map(() => ({ decisions: 0, maxLegal: 0, invalid: 0, errors: 0, timeouts: 0, ms: 0, maxMs: 0 }));
+  // Reports each step for verify/ and for anyone watching a match live.
+  const emit = onEvent && ((type, extra) => onEvent({ type, phase: battle.ended ? 'over' : battle.requestState, turn: battle.turn,
+    alive: battle.sides.map(s => battle.requestState === 'teampreview' ? Math.min(PICK, s.pokemon.length) : s.pokemon.filter(p => !p.fainted).length),
+    needs: [0, 1].filter(k => !battle.ended && battle.sides[k].activeRequest && !battle.sides[k].activeRequest.wait), ...extra }));
+  emit?.('start');
+  while (!battle.ended && battle.turn <= maxTurns) {
     reveals.update(battle);
     const picks = await Promise.all([0, 1].map(async me => {
       const req = battle.sides[me].activeRequest;
       if (!req || req.wait || battle.sides[me].isChoiceDone()) return null;
       const view = buildView(battle, me, reveals, rosters[1 - me]);
       const t = performance.now();
-      let index = 0;
+      let index = 0, failed = false;
       stats[me].decisions++;
       stats[me].maxLegal = Math.max(stats[me].maxLegal, view.legal.length);
       try {
@@ -219,9 +231,15 @@ export async function playMatch({ seed, teams, bots, keepLog = false }) {
           const rng = rngFor(view);
           index = await bots[me].decide(view, { rng, sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
         }
-      } catch (err) { stats[me].errors++; stats[me].lastError = String(err?.stack ?? err); }
-      stats[me].ms += performance.now() - t;
-      return view.legal[index]?.choice ?? view.legal[0]?.choice ?? 'default';
+      } catch (err) {
+        if (err?.fatal) throw err; // an outage, not the bot's fault: abandon the match
+        failed = true; stats[me].errors++; if (err?.timeout) stats[me].timeouts++; stats[me].lastError = String(err?.stack ?? err); }
+      const ms = performance.now() - t;
+      stats[me].ms += ms;
+      stats[me].maxMs = Math.max(stats[me].maxMs, ms);
+      if (!failed && !view.legal[index]) { failed = true; stats[me].invalid++; stats[me].lastInvalid = `choice ${index} of ${view.legal.length}`; }
+      emit?.('answer', { side: me, how: failed ? 'fallback' : 'bot' });
+      return view.legal[failed ? 0 : index]?.choice ?? 'default';
     }));
     for (const me of [0, 1]) {
       if (picks[me] === null) continue;
@@ -232,14 +250,16 @@ export async function playMatch({ seed, teams, bots, keepLog = false }) {
         side.clearChoice(); side.autoChoose();
       }
     }
-    if (battle.allChoicesDone()) battle.commitChoices();
+    battle.commitChoices();
+    emit?.('commit');
     picked ??= battle.sides.map(s => s.pokemon.map(p => p.name));
   }
   const left = battle.sides.map(s => s.pokemon.reduce((n, p) => n + (p.fainted ? 0 : 1 + p.hp / p.maxhp / 10), 0));
   let winner = battle.ended ? SIDES.indexOf(battle.winner) : -1;
   const capped = !battle.ended;
   if (capped) winner = left[0] === left[1] ? -1 : left[0] > left[1] ? 0 : 1; // most Pokemon, then most HP
-  const result = { winner, capped, turns: Math.min(battle.turn, MAX_TURNS), left, picked, stats };
+  const result = { winner, capped, turns: Math.min(battle.turn, maxTurns), left, picked, stats };
+  onEvent?.({ type: 'result', winner, capped });
   if (keepLog) result.log = battle.log.slice();
   battle.destroy();
   return result;

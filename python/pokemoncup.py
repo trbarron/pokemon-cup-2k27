@@ -1,0 +1,263 @@
+"""
+pokemoncup.py: the game module bots import, like camelup in the Camel Up Cup.
+
+A bot is one file with one class:
+
+    from playerinterface import PlayerInterface
+    import pokemoncup as cup
+
+    class MyBot(PlayerInterface):
+        def move(player, g):
+            return g.legal_actions[0]
+
+Actions are lists of ints:
+    [0, i]           use move i of g.active.moves
+    [1, i]           switch to g.team[i]
+    [2, a, b, c, d]  pick four from g.team at team preview; the first one leads
+"""
+
+import json as _json
+import os as _os
+
+__all__ = [
+    "USE_MOVE", "SWITCH", "PICK_TEAM", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
+    "damage", "accuracy", "effectiveness", "speed", "best_damage", "likely_moves", "sandbox",
+    "ask_opus", "ask_sonnet", "ask_jev", "calls_left",
+]
+
+USE_MOVE, SWITCH, PICK_TEAM = 0, 1, 2
+
+
+class MoveInfo:
+    """name, type, category, power, accuracy (0 to 1), priority, pp and a short description."""
+
+    def __init__(self, id, data):
+        self.id = id
+        self.name = data["name"]
+        self.type = data["type"]
+        self.category = data["category"]
+        self.power = data["power"]
+        self.accuracy = data["accuracy"]
+        self.priority = data["priority"]
+        self.pp = data["pp"]
+        self.description = data["description"]
+        self.fixed = data.get("fixed", False)  # always 100 damage at level 100, like Seismic Toss
+        self.self_destruct = data.get("self_destruct", False)
+
+    def __repr__(self):
+        return f"MoveInfo({self.name})"
+
+
+with open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "gamedata.json"), encoding="utf-8") as _f:
+    _data = _json.load(_f)
+# MOVES["thunderbolt"].power, SPECIES["Raichu"]["base_stats"]["spe"], SPECIES["Raichu"]["moves"]
+MOVES = {k: MoveInfo(k, v) for k, v in _data["moves"].items()}
+SPECIES = _data["species"]
+_CHART = _data["type_chart"]  # [attacking type][defending type] -> multiplier
+_SCOUT = _data["scout"]       # likely moves, for guessing what hasn't been revealed
+_TYPE_ITEMS = _data["type_items"]
+_PHYSICAL = {"Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel"}
+
+
+class Pokemon:
+    """One Pokemon. For the opponent, hp, max_hp, stats and pp are None, moves lists only what
+    has been revealed, and item and ability are None until known (item is "" once lost)."""
+
+    def __init__(self, d, side):
+        self.species = d["species"]
+        self.types = d["types"]
+        self.is_active = d["active"]
+        self.fainted = d["fainted"]
+        self.hp_pct = d["hpPct"]
+        self.hp = d.get("hp")
+        self.max_hp = d.get("maxhp")
+        self.stats = d.get("stats")
+        self.status = d["status"]
+        self.boosts = d["boosts"]
+        self.item = d["item"]
+        self.ability = d["ability"]
+        self.moves = [m["id"] if isinstance(m, dict) else m for m in d["moves"]]
+        self.pp = {m["id"]: m["pp"] for m in d["moves"]} if side == "mine" else None
+        self.effects = d["effects"]
+        self.just_switched_in = d["fresh"]
+        self.protected_last_turn = d["protectedLast"]
+        self.brought = d.get("brought", True)
+
+    def __repr__(self):
+        return f"Pokemon({self.species}, {self.hp_pct}%)"
+
+
+class BattleState:
+    """What one side can see. A fresh copy is built for every decision, so changing it is harmless."""
+
+    def __init__(self, d):
+        self._id = d["id"]
+        self.phase = d["phase"]
+        self.turn = d["turn"]
+        self.weather = d["weather"]
+        self.my_spikes = d["spikes"]["mine"]
+        self.foe_spikes = d["spikes"]["foe"]
+        self.team = [Pokemon(p, "mine") for p in d["mine"]]
+        self.foe_team = [Pokemon(p, "foe") for p in d["foe"]]
+        self.active = next((p for p in self.team if p.is_active), None)
+        self.foe_active = next((p for p in self.foe_team if p.is_active), None)
+        self.legal_actions = d["actions"]
+
+    def __repr__(self):
+        return f"BattleState(turn {self.turn}, {self.active} v {self.foe_active})"
+
+
+class _Sandbox:
+    """One guess at the hidden information, for look-ahead. See sandbox()."""
+
+    def __init__(self, box_id, foe_state):
+        self._box = box_id
+        self.foe_state = foe_state
+
+    def step(self, action, foe_action, seed=0, extra_turns=0):
+        """Plays one choice per side and returns the BattleState that follows, or None if either
+        choice was illegal. Reuse a seed to compare options on the same dice. With extra_turns
+        (up to 5), Heuristic Hank then plays on for both sides."""
+        d = _call("step", box=self._box, action=list(action), foe=list(foe_action), seed=int(seed), extra=int(extra_turns))
+        return BattleState(d) if d else None
+
+
+_call = None  # set by worker.py: sends one request to the engine and returns its answer
+
+
+# The estimates below mirror src/calc.js and run here in Python, so they are fast to call in bulk.
+# test/python.test.js checks that both give the same numbers.
+
+def _move(move):
+    if isinstance(move, MoveInfo):
+        return move
+    found = MOVES.get(move) or MOVES.get("".join(c for c in str(move).lower() if c.isalnum()))
+    if found is None:
+        raise ValueError(f"unknown move {move!r}")
+    return found
+
+
+def _stats(mon):
+    if mon.stats:
+        return mon.stats
+    cached = _guessed_stats.get(mon.species)
+    if cached is None:
+        base = SPECIES[mon.species]["base_stats"]
+        cached = {k: 2 * v + 57 for k, v in base.items()}
+        cached["hp"] = 2 * base["hp"] + 162
+        _guessed_stats[mon.species] = cached
+    return cached
+
+
+_guessed_stats = {}
+
+
+def _boost(n):
+    return (2 + n) / 2 if n >= 0 else 2 / (2 - n)
+
+
+_IMMUNE = {"levitate": "Ground", "waterabsorb": "Water", "voltabsorb": "Electric", "flashfire": "Fire"}
+
+
+def effectiveness(move_type, target, g=None):
+    """Type multiplier against the target, allowing for a known ability."""
+    if move_type not in _CHART:
+        raise ValueError(f"unknown type {move_type!r}")
+    if _IMMUNE.get(target.ability) == move_type:
+        return 0
+    row, result = _CHART[move_type], 1
+    for t in target.types:
+        result *= row[t]
+    return result
+
+
+def damage(attacker, target, move, g):
+    """Average damage as a share of the target's full HP, ignoring accuracy and critical hits.
+    The opponent's stats are estimates. You can change boosts, status or items first to ask "what if"."""
+    m = _move(move)
+    max_hp = target.max_hp or _stats(target)["hp"]
+    if m.fixed:
+        return 100 / max_hp if effectiveness(m.type, target) else 0
+    if not m.power:
+        return 0
+    eff = effectiveness(m.type, target)
+    if not eff:
+        return 0
+    physical = m.type in _PHYSICAL
+    a, d = ("atk", "def") if physical else ("spa", "spd")
+    attack = _stats(attacker)[a] * _boost(attacker.boosts.get(a, 0))
+    defense = _stats(target)[d] * _boost(target.boosts.get(d, 0))
+    if m.self_destruct:
+        defense /= 2
+    if physical and attacker.ability in ("hugepower", "purepower"):
+        attack *= 2
+    if physical and attacker.item == "choiceband":
+        attack *= 1.5
+    if _TYPE_ITEMS.get(attacker.item) == m.type:
+        attack *= 1.1
+    if target.ability == "thickfat" and m.type in ("Fire", "Ice"):
+        attack /= 2
+    result = 42 * m.power * attack / defense / 50
+    if physical and attacker.status == "brn":
+        result /= 2
+    if g.weather == "raindance":
+        result *= 1.5 if m.type == "Water" else 0.5 if m.type == "Fire" else 1
+    elif g.weather == "sunnyday":
+        result *= 1.5 if m.type == "Fire" else 0.5 if m.type == "Water" else 1
+    return (result + 2) * eff * (1.5 if m.type in attacker.types else 1) * 0.925 / max_hp
+
+
+def accuracy(move, g):
+    """Chance to hit, from 0 to 1, allowing for weather."""
+    m = _move(move)
+    return 1 if m.id == "thunder" and g.weather == "raindance" else m.accuracy
+
+
+def speed(mon, g):
+    """Effective Speed after boosts, paralysis and weather. The opponent's is an estimate."""
+    result = _stats(mon)["spe"] * _boost(mon.boosts.get("spe", 0)) * (0.25 if mon.status == "par" else 1)
+    fast = (mon.ability == "swiftswim" and g.weather == "raindance") or (mon.ability == "chlorophyll" and g.weather == "sunnyday")
+    return result * 2 if fast else result
+
+
+def likely_moves(mon):
+    """The moves a Pokemon has shown, filled up to four with likely ones."""
+    if mon.pp is not None:
+        return list(mon.moves)
+    return (mon.moves + [m for m in _SCOUT[mon.species] if m not in mon.moves])[:4]
+
+
+def best_damage(attacker, target, g):
+    """The attacker's best damage() times accuracy(). Unseen opposing moves are guessed."""
+    return max([damage(attacker, target, m, g) * accuracy(m, g) for m in likely_moves(attacker)], default=0)
+
+
+_ask_model = None  # set by worker.py
+
+
+def ask_opus(prompt, system=""):
+    """Asks Claude Opus. Returns its answer as text, or None if there isn't one. 1 call per game."""
+    return _ask_model("opus", prompt=prompt, system=system)
+
+
+def ask_sonnet(prompt, system=""):
+    """Asks Claude Sonnet. Returns its answer as text, or None if there isn't one. 3 calls per game."""
+    return _ask_model("sonnet", prompt=prompt, system=system)
+
+
+def ask_jev(prompt, options):
+    """Asks Jev to choose from a list of texts. Returns (index, confidence), or None. 5 calls per game."""
+    answer = _ask_model("jev", prompt=prompt, options=list(options))
+    return (answer["index"], answer["confidence"]) if answer else None
+
+
+def calls_left(model):
+    """How many calls to "opus", "sonnet" or "jev" remain in this game. 0 when models are off."""
+    return _call("calls_left", kind=model)
+
+
+def sandbox(g):
+    """Returns a simulator holding one guess at the opponent's hidden picks, moves, items and stats.
+    Only works on the state passed to move(). Call it again for a different guess (up to 64)."""
+    d = _call("sandbox", state=g._id)
+    return _Sandbox(d["box"], BattleState(d["foe"]))

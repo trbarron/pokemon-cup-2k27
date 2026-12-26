@@ -1,11 +1,13 @@
 // node scripts/trials.js ladder <botA> <botB> <reps> [workers]   every starter-team pairing, bots swap teams on the same seed
 // node scripts/trials.js species <bot> <games> [workers]         random six-species teams, same bot on both sides
+// A bot is a house bot name or a Python file such as bots/StarterStan.py.
 // Set SQUAD=4 to use random teams of four with nothing left to pick.
 // node scripts/trials.js swap <botA> <botB> <matchups> [workers]  random teams; 4 games per matchup: 2 seeds, bots swap teams
 import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { playMatch } from '../src/engine.js';
+import { loadBot, botLabel } from '../src/bots.js';
 import { PRNG } from '../src/dex.js';
 import { SPECIES } from '../src/pool.js';
 import { TEAMS, team } from '../src/sets.js';
@@ -32,7 +34,7 @@ function shuffled(rng) { const a = SPECIES.slice(); rng.shuffle(a); return a; }
 
 if (process.env.SHARD) {
   const shard = Number(process.env.SHARD);
-  const bots = await Promise.all([args.a, args.b].map(async b => (await import(`../bots/${b}.js`)).default));
+  const bots = await Promise.all([args.a, args.b].map(b => loadBot(b)));
   for (let i = shard - 1; i < args.n; i += workers) process.send(await play(i, bots));
   process.disconnect();
 } else {
@@ -66,7 +68,7 @@ if (process.env.SHARD) {
     for (const g of games) g.teams.forEach((t, k) => t.forEach(x => { s[x].n++; s[x].w += k ? 1 - g.a : g.a; if (g.picked[k].includes(x)) { s[x].pn++; s[x].pw += k ? 1 - g.a : g.a; } }));
     out.species = Object.entries(s).map(([name, v]) => ({ name, n: v.n, win: v.w / v.n, pick: v.pn / v.n, winPicked: v.pw / v.pn, z: (v.w / v.n - 0.5) / Math.sqrt(0.25 / v.n) })).sort((x, y) => y.win - x.win);
   }
-  const file = `results/${mode}-${args.a}${mode === 'species' ? '' : `-v-${args.b}`}${SQUAD === 6 ? '' : `-squad${SQUAD}`}.json`;
+  const file = `results/${mode}-${botLabel(args.a)}${mode === 'species' ? '' : `-v-${botLabel(args.b)}`}${SQUAD === 6 ? '' : `-squad${SQUAD}`}.json`;
   writeFileSync(new URL(`../${file}`, import.meta.url), JSON.stringify(out, null, 1) + '\n');
   const { species, ...brief } = out;
   console.log(JSON.stringify(brief));

@@ -10,9 +10,13 @@
     "pool": "node scripts/build-pool.js",
     "squad": "node scripts/check-squad.js",
     "play": "node scripts/play.js",
+    "cup": "node scripts/cup.js",
+    "verify": "python3 verify/run.py",
+    "check-bot": "node scripts/check-bot.js",
     "trials": "node scripts/trials.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "pokemon-showdown": "0.11.11"
   }
 }

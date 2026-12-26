@@ -1,0 +1,29 @@
+// npm run check-bot -- bots/StarterStan.py [squad]     checks a bot the way the Cup will
+import { existsSync, readFileSync } from 'node:fs';
+import { playMatch } from '../src/engine.js';
+import { pythonBot, MOVE_LIMIT_S } from '../src/python-bot.js';
+import { loadBot } from '../src/bots.js';
+import { TEAMS, team, parseSquad, checkTeam } from '../src/sets.js';
+
+const [path, squadName = 'Kanto'] = process.argv.slice(2);
+const fail = msg => { console.log(`FAIL  ${msg}`); process.exit(1); };
+if (!path) fail('usage: npm run check-bot -- path/to/bot.py [squad]');
+if (!TEAMS[squadName] && !existsSync(squadName)) fail(`no starter team or file called ${squadName}`);
+const squad = TEAMS[squadName] ? team(TEAMS[squadName]) : parseSquad(readFileSync(squadName, 'utf8'));
+const problems = checkTeam(squad);
+if (problems) fail(`squad: ${problems.join('; ')}`);
+const bot = await pythonBot(path).catch(err => fail(err.message));
+console.log(`ok    ${bot.name} loads`);
+
+const foe = await loadBot('heuristic');
+const run = i => playMatch({ seed: `31,41,59,${i}`, teams: [squad, team(Object.values(TEAMS)[i % 4])], bots: [bot, foe], keepLog: true });
+const games = await Promise.all([0, 1, 2, 3].map(run));
+const mine = games.map(g => g.stats[0]);
+const bad = mine.find(s => s.errors || s.invalid);
+if (bad) fail(`${mine.reduce((n, s) => n + s.errors + s.invalid, 0)} bad decisions in 4 games. Last one: ${bad.lastError ?? bad.lastInvalid}`);
+console.log('ok    4 games, no errors');
+const again = await run(0);
+const clean = g => g.log.filter(l => !l.startsWith('|t:|')).join('\n');
+if (clean(again) !== clean(games[0])) fail('the same match played out differently the second time. Avoid anything that varies between runs.');
+console.log('ok    replays identically');
+console.log(`ok    slowest decision ${(Math.max(...mine.map(s => s.maxMs)) / 1000).toFixed(2)}s of ${MOVE_LIMIT_S}s`);

@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { playMatch } from '../src/engine.js';
+import { pythonBot, checkPythonBot } from '../src/python-bot.js';
+import { damage, speedOf, accuracy } from '../src/calc.js';
+import { bestHit } from '../bots/heuristic.js';
+import { PRNG } from '../src/dex.js';
+import { SPECIES } from '../src/pool.js';
+import { TEAMS, team } from '../src/sets.js';
+import heuristic from '../bots/heuristic.js';
+import first from '../bots/random.js';
+
+const dir = mkdtempSync(join(tmpdir(), 'cup-bots-'));
+let n = 0;
+const file = (code, name = `Bot${n++}`) => { const p = join(dir, `${name}.py`); writeFileSync(p, code); return p; };
+const bot = (body, head = '') => file(`from playerinterface import PlayerInterface\nimport pokemoncup as cup\n${head}\nclass Probe(PlayerInterface):\n    def move(player, g):\n${body.split('\n').map(l => `        ${l}`).join('\n')}\n`);
+const teams = () => [team(TEAMS.Kanto), team(TEAMS.Power)];
+const play = async (path, { options, seed = '1,2,3,4', foe = first, keepLog = false } = {}) =>
+  playMatch({ seed, teams: teams(), bots: [await pythonBot(path, options), foe], keepLog });
+const clean = r => r.log.filter(l => !l.startsWith('|t:|'));
+const rejects = (code, why) => assert.rejects(checkPythonBot(file(code)), why);
+const cls = body => `class B:\n    def move(player, g):\n        ${body}\n`;
+
+test('the starter bot plays clean games', async () => {
+  const stan = await pythonBot('bots/StarterStan.py');
+  for (let i = 0; i < 4; i++) {
+    const r = await playMatch({ seed: `2,2,2,${i}`, teams: teams(), bots: [stan, heuristic] });
+    assert.deepEqual([r.stats[0].errors, r.stats[0].invalid], [0, 0], r.stats[0].lastError);
+  }
+});
+test('every kind of action works, from either Camel Up signature', async () => {
+  const styles = [bot('import random\nreturn random.choice(g.legal_actions)'),
+    file('import random\nclass Self:\n    def __init__(self):\n        self.n = 0\n    def move(self, player, gamestate):\n        self.n += 1\n        return random.choice(gamestate.legal_actions)\n')];
+  for (const p of styles) for (let i = 0; i < 5; i++) {
+    const r = await play(p, { seed: `7,7,7,${i}` });
+    assert.deepEqual([r.stats[0].errors, r.stats[0].invalid], [0, 0], r.stats[0].lastError ?? r.stats[0].lastInvalid);
+  }
+});
+test('matches replay identically, even with random and sets', async () => {
+  const p = bot('pool = list({repr(a): a for a in g.legal_actions}.values())\nnames = list({m.species for m in g.foe_team})\nr = random.Random()\nreturn list(pool[(r.randrange(99) + random.randrange(99) + len(names[0])) % len(pool)])', 'import random');
+  assert.deepEqual(clean(await play(p, { keepLog: true })), clean(await play(p, { keepLog: true })));
+});
+test('a bot keeps its memory during a match and starts fresh in the next', async () => {
+  const path = file(`class Probe:\n    turns = []\n    def move(player, g):\n        Probe.turns.append(g.turn)\n        if len(Probe.turns) == 2:\n            raise ValueError("second call")\n        return g.legal_actions[0]\n`);
+  const b = await pythonBot(path);
+  for (let i = 0; i < 2; i++) {
+    const r = await playMatch({ seed: '1,1,1,2', teams: teams(), bots: [b, first] });
+    assert.equal(r.stats[0].errors, 1); assert.match(r.stats[0].lastError, /second call/);
+  }
+});
+test('Python sees the same facts and damage numbers as the engine', async () => {
+  let view;
+  const peek = { name: 'peek', decide(v) { if (v.phase === 'move' && !view) view = structuredClone(v); return 0; } };
+  const body = `if g.phase == "move" and not Probe.done:
+    Probe.done = True
+    a, f = g.active, g.foe_active
+    raise ValueError("|".join(str(x) for x in [a.species, a.hp, f.species, f.hp, f.item, f.moves, len(g.foe_team), sum(p.brought is None for p in g.foe_team),
+        round(cup.damage(a, f, a.moves[0], g), 9), round(cup.speed(f, g), 6), cup.effectiveness("Water", f, g), cup.MOVES[a.moves[0]].power]))
+return g.legal_actions[0]`;
+  const path = file(`import pokemoncup as cup\nclass Probe:\n    done = False\n    def move(player, g):\n${body.split('\n').map(l => `        ${l}`).join('\n')}\n`);
+  await playMatch({ seed: '1,2,3,4', teams: teams(), bots: [peek, first] });
+  const r = await play(path);
+  const got = /ValueError: (.*)/.exec(r.stats[0].lastError)[1].split('|');
+  const a = view.mine.find(p => p.active), f = view.foe.find(p => p.active);
+  assert.deepEqual(got.slice(0, 8), [a.species, String(a.hp), f.species, 'None', 'None', '[]', '6', '5']);
+  assert.ok(Math.abs(Number(got[8]) - damage(a, f, a.moves[0].id, view)) < 1e-6);
+  assert.ok(Math.abs(Number(got[9]) - speedOf(f, view)) < 1e-6);
+});
+test('the Python estimates match the engine exactly, for every pairing in real battles', async () => {
+  const rng = new PRNG('5,5,5,5');
+  let checked = 0;
+  for (let i = 0; i < 6; i++) {
+    const pick = () => { const a = SPECIES.slice(); rng.shuffle(a); return team(a.slice(0, 6)); };
+    const squads = [pick(), pick()], sums = [];
+    // The JS side plays Hank's moves and totals every estimate; the Python side does the same and must agree.
+    const total = v => { let s = 0; for (const a of v.mine) for (const f of v.foe) {
+      for (const m of a.moves) { s += damage(a, f, m.id, v) * accuracy(m.id, v); checked++; }
+      s += bestHit(a, f, v) + 2 * bestHit(f, a, v) + (speedOf(a, v) - speedOf(f, v)) / 1000; } return s; };
+    const python = await pythonBot(file(`import pokemoncup as cup
+class Sum:
+    def move(player, g):
+        s = 0
+        for a in g.team:
+            for f in g.foe_team:
+                for m in a.moves:
+                    s += cup.damage(a, f, m, g) * cup.accuracy(m, g)
+                s += cup.best_damage(a, f, g) + 2 * cup.best_damage(f, a, g) + (cup.speed(a, g) - cup.speed(f, g)) / 1000
+        raise ValueError("total=" + repr(s))
+`));
+    const worker = await python.open(0);
+    const both = { name: 'both', async decide(v, ctx) {
+      const said = await worker.decide(v, ctx).then(() => 'no error', err => err.message);
+      sums.push([total(v), Number(/total=(.*)/.exec(said)?.[1])]);
+      return heuristic.decide(v, ctx);
+    } };
+    await playMatch({ seed: `6,5,4,${i}`, teams: squads, bots: [both, heuristic] });
+    worker.close();
+    assert.ok(sums.length > 3);
+    for (const [js, py] of sums) assert.ok(Math.abs(js - py) < 1e-9 * Math.max(1, Math.abs(js)), `${js} vs ${py}`);
+  }
+  assert.ok(checked > 5000);
+});
+test('look-ahead works and can be chained', async () => {
+  const r = await play(bot(`if g.phase != "move": return g.legal_actions[0]
+box = cup.sandbox(g)
+foe = box.foe_state.legal_actions[0]
+def worth(a):
+    after = box.step(a, foe, seed=5, extra_turns=1)
+    again = box.step(a, foe, seed=5, extra_turns=1)
+    assert after.foe_team[0].hp_pct == again.foe_team[0].hp_pct
+    return sum(p.hp_pct for p in after.team) - sum(p.hp_pct for p in after.foe_team)
+assert box.step([0, 9], foe) is None
+return max(g.legal_actions, key=worth)`));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+test('a slow bot times out, is counted, and the match goes on', async () => {
+  const slow = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True: pass\nreturn g.legal_actions[0]'), { options: { limit: 0.3 } });
+  assert.equal(slow.stats[0].timeouts, 1); assert.equal(slow.stats[0].errors, 1);
+  const stubborn = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True:\n        try:\n            while True: pass\n        except: pass\nreturn g.legal_actions[0]'), { options: { limit: 0.3 } });
+  assert.equal(stubborn.stats[0].timeouts, 1); assert.ok(stubborn.stats[0].decisions > 2);
+});
+test('timing out in the middle of a question does not corrupt later turns', async () => {
+  const r = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True: cup.sandbox(g)\ncup.best_damage(g.team[0], g.foe_team[0], g)\nreturn g.legal_actions[-1]', 'import random'), { options: { limit: 0.3 } });
+  assert.equal(r.stats[0].errors, 1, r.stats[0].lastError); assert.ok(r.stats[0].decisions > 3);
+});
+test('the back three can be picked in any order', async () => {
+  const r = await play(bot('return [2, 4, 5, 0, 2] if g.phase == "teampreview" else g.legal_actions[0]'));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+  assert.equal(r.picked[0][0], TEAMS.Kanto[4]);
+});
+test('bad answers and crashes cost the choice, with a useful reason', async () => {
+  assert.match((await play(bot('return [0, 77]'))).stats[0].lastError, /not in g\.legal_actions/);
+  assert.match((await play(bot('return "surf"'))).stats[0].lastError, /list of ints/);
+  assert.match((await play(bot('return 1 / 0'))).stats[0].lastError, /ZeroDivisionError/);
+});
+test('printing does not break the protocol', async () => {
+  assert.equal((await play(bot('print("{}")\nreturn g.legal_actions[0]'))).stats[0].errors, 0);
+});
+test('unsafe or broken files are rejected with a reason', async () => {
+  await rejects(`import os\n${cls('return [0, 0]')}`, /import of 'os' is not allowed/);
+  await rejects(`import time\n${cls('return [0, 0]')}`, /import of 'time'/);
+  await rejects(cls('return eval("1")'), /use of 'eval'/);
+  await rejects(cls('return player.__class__'), /dunder/);
+  await rejects(cls('return (x for x in []).gi_frame'), /gi_frame/);
+  await rejects('class B:\n    pass\n', /no bot class found/);
+  await rejects('def broken(:\n', /syntax error/);
+  await rejects(`while True: pass\n${cls('return [0, 0]')}`, /to load/);
+  await rejects(`#${'x'.repeat(263000)}\n${cls('return [0, 0]')}`, /too large/);
+});
+test('allowed modules do not leak their internals', async () => {
+  for (const expr of ['random._os', 'random.SystemRandom', 'collections._sys', 'statistics.sys', 'enum.sys', 'pokemoncup._call', 'pokemoncup._os'])
+    await rejects(`import random, collections, statistics, enum, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
+});
+test('ordinary Python still works inside the sandbox', async () => {
+  const r = await play(file(`from __future__ import annotations
+from dataclasses import dataclass, field
+from collections import defaultdict, Counter
+from collections.abc import Iterable
+import collections.abc
+from enum import Enum
+from typing import NamedTuple
+from functools import lru_cache
+import math, itertools, heapq, statistics, copy
+
+class Kind(Enum):
+    A = 1
+class Pair(NamedTuple):
+    a: int
+@dataclass
+class Note:
+    seen: list[int] = field(default_factory=list)
+@lru_cache(maxsize=None)
+def f(x): return math.sqrt(x)
+class Uses:
+    def move(self, player, g):
+        d = defaultdict(int); d["x"] += int(f(4)) + Pair(1).a
+        assert isinstance([], Iterable) and isinstance([], collections.abc.Sequence)
+        copy.deepcopy(g); heapq.nsmallest(1, [2, 1]); statistics.mean([1, 2]); Counter("aa")
+        Note().seen.append(Kind.A)
+        return max(g.legal_actions)
+`));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});

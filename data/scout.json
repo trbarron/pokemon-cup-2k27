@@ -17,6 +17,12 @@
   "icebeam",
   "doubleedge"
  ],
+ "Charizard": [
+  "flamethrower",
+  "dragonclaw",
+  "earthquake",
+  "doubleedge"
+ ],
  "Clefable": [
   "doubleedge",
   "flamethrower",
@@ -171,6 +177,12 @@
   "signalbeam",
   "doubleedge"
  ],
+ "Venusaur": [
+  "sludgebomb",
+  "gigadrain",
+  "earthquake",
+  "doubleedge"
+ ],
  "Victreebel": [
   "sludgebomb",
   "doubleedge",
@@ -188,18 +200,6 @@
   "doubleedge",
   "icebeam",
   "brickbreak"
- ],
- "Bayleef": [
-  "doubleedge",
-  "gigadrain",
-  "ancientpower",
-  "irontail"
- ],
- "Croconaw": [
-  "surf",
-  "doubleedge",
-  "brickbreak",
-  "icebeam"
  ],
  "Elekid": [
   "thunderbolt",
@@ -273,12 +273,6 @@
   "doubleedge",
   "sludgebomb"
  ],
- "Quilava": [
-  "flamethrower",
-  "doubleedge",
-  "brickbreak",
-  "aerialace"
- ],
  "Sneasel": [
   "doubleedge",
   "shadowball",
@@ -332,12 +326,6 @@
   "earthquake",
   "doubleedge",
   "rockslide"
- ],
- "Grovyle": [
-  "leafblade",
-  "crunch",
-  "thunderpunch",
-  "doubleedge"
  ],
  "Meditite": [
   "psychic",
