@@ -177,10 +177,10 @@ return max(g.legal_actions, key=worth)`));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
 test('a replay runs out of time at the same decision, whatever the speed of the computer', async () => {
-  const path = bot('x = 0\nwhile x < 1_000_000: x += 1\nreturn g.legal_actions[-1]'), match = { seed: '1,2,3,4', teams: teams(), keepLog: true };
-  const live = await playMatch({ ...match, bots: [await pythonBot(path, { clock: 0.45 }), first] }), { outAt } = live.stats[0];
+  const path = bot('x = 0\nwhile x < 1_000_000 * min(g.turn, 3): x += 1\nreturn g.legal_actions[-1]'), match = { seed: '1,2,3,4', teams: teams(), keepLog: true };
+  const live = await playMatch({ ...match, bots: [await pythonBot(path, { clock: 0.2 }), first] }), { outAt } = live.stats[0];
   assert.ok(outAt >= 1);
-  for (const clock of [0.45, 25]) {
+  for (const clock of [0.2, 25]) {
     const again = await playMatch({ ...match, bots: [await pythonBot(path, { clock }), first], replays: [{ outAt }] });
     assert.deepEqual(clean(again), clean(live)); assert.equal(again.stats[0].outAt, outAt); assert.equal(again.stats[0].timeouts, live.stats[0].timeouts);
   }
@@ -189,8 +189,8 @@ test('a replay runs out of time at the same decision, whatever the speed of the 
 });
 test('the clock covers the whole game, and an empty clock means fallback choices, not a stopped match', async () => {
   // About 0.1 s for each decision, so 0.45 s lasts for the first few only.
-  const steady = await play(bot('x = 0\nwhile x < 1_000_000: x += 1\nreturn g.legal_actions[0]'), { options: { clock: 0.45 } }), s = steady.stats[0];
-  assert.ok(s.timeouts >= 1 && s.timeouts < s.decisions, JSON.stringify(s)); assert.equal(s.errors, s.timeouts); assert.ok(Math.abs(s.clockUsed - 0.45) < 0.01);
+  const steady = await play(bot('x = 0\nwhile x < 1_000_000: x += 1\nreturn g.legal_actions[0]'), { options: { clock: 0.25 } }), s = steady.stats[0];
+  assert.ok(s.timeouts >= 1 && s.timeouts < s.decisions, JSON.stringify(s)); assert.equal(s.errors, s.timeouts); assert.ok(Math.abs(s.clockUsed - 0.25) < 0.01);
   for (const loop of ['while True: pass', 'while True:\n        try:\n            while True: pass\n        except: pass']) {
     const t = performance.now(), r = await play(bot(`if g.turn == 1 and g.phase == "move":\n    ${loop}\nreturn g.legal_actions[0]`), { options: { clock: 0.5 } });
     assert.ok(r.stats[0].timeouts >= 1); assert.equal(r.stats[0].errors, r.stats[0].timeouts); assert.ok(r.stats[0].decisions > 2);
