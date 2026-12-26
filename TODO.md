@@ -36,6 +36,10 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 ## Improvements
 
+### 12. Rehearse a full cup, and add a playoff command
+- **Status:** in progress: Claude (with Tyler), 2026-12-26
+- **Files:** `scripts/cup.js`, `src/organizer.js`, `docs/running-a-cup.md`, `python/pokemoncup.py`, new files in `bots/` and `squads/`
+
 ### 7. Make a stronger house bot
 - **Status:** in progress: Gemini (with Tyler), 2026-12-26
 - **Reason:** Search Sage is only a little better than Heuristic Hank.
