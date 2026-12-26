@@ -55,7 +55,7 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Complete when:** A person can watch the full example cup without the terminal.
 
 ### 6. Find squads that are too strong
-- **Status:** open
+- **Status:** in progress: Claude (with Tyler), 2026-12-26
 - **Reason:** The trials use one default set for each species. A good player can find better sets.
 - **Work:** Test these sets against many different squads:
   - Azumarill with Belly Drum
