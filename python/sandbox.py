@@ -30,7 +30,7 @@ ALLOWED_IMPORTS = {
     "__future__",
 }
 ALLOWED_SUBMODULES = {"collections.abc"}
-MAX_BOT_FILE_BYTES = 256 * 1024  # four times the Camel Up limit
+MAX_BOT_FILE_BYTES = 512 * 1024  # eight times the Camel Up limit
 
 BANNED_NAMES = {
     "exec", "eval", "compile", "open", "input", "breakpoint", "__import__",

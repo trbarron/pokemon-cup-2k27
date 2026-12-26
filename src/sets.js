@@ -56,6 +56,7 @@ Mantine|Leftovers|Water Absorb|bulk|Surf, Ice Beam, Toxic, Protect
 Misdreavus|Leftovers|Levitate|spa|Calm Mind, Thunderbolt, Psychic, Toxic
 Piloswine|Leftovers|Oblivious|tankA|Earthquake, Ice Beam, Rock Slide, Toxic
 Politoed|Leftovers|Water Absorb|bulk|Surf, Ice Beam, Hypnosis, Toxic
+Qwilfish|Leftovers|Poison Point|atk|Spikes, Sludge Bomb, Surf, Toxic
 Quagsire|Leftovers|Water Absorb|tankA|Earthquake, Ice Beam, Toxic, Protect
 Sneasel|Choice Band|Inner Focus|atk|Return, Double-Edge, Shadow Ball, Brick Break
 Stantler|Silk Scarf|Intimidate|atk|Return, Earthquake, Shadow Ball, Hypnosis
@@ -67,6 +68,7 @@ Altaria|Leftovers|Natural Cure|atk|Dragon Dance, Return, Earthquake, Rest
 Banette|Spell Tag|Insomnia|atk|Shadow Ball, Double-Edge, Will-O-Wisp, Knock Off
 Camerupt|Leftovers|Magma Armor|tankA|Earthquake, Fire Blast, Rock Slide, Explosion
 Meditite|Leftovers|Pure Power|atk|Brick Break, Shadow Ball, Return, Fake Out
+Metang|Leftovers|Clear Body|tankA|Meteor Mash, Earthquake, Rock Slide, Explosion
 Minun|Leftovers|Minus|spa|Thunderbolt, Toxic, Protect, Thunder Wave
 Plusle|Leftovers|Plus|spa|Thunderbolt, Toxic, Protect, Wish
 Sableye|Leftovers|Keen Eye|bulk|Seismic Toss, Knock Off, Toxic, Recover

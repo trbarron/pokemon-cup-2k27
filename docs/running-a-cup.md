@@ -1,34 +1,57 @@
-# Running a cup
+# How to run a cup
 
-A cup is a folder with a `cup.json`. Copy [`cups/example`](../cups/example/cup.json) to start.
+A cup is a folder with a `cup.json` file.
 
-```sh
-npm run cup -- check cups/example          # validate everything and play a test game per entry
-npm run cup -- run cups/example 3          # play it with 3 workers
-npm run cup -- standings cups/example      # the table so far
-npm run cup -- replay cups/example 0-1-0   # save one game's Showdown log
-npm run cup -- audit cups/example 5        # replay 5% of games and compare
-```
+**WARNING:** Entries do not run in containers yet. Read the code of each bot before you run it. Refer to item 1 in [TODO.md](../TODO.md).
 
-You can stop a run at any time, even by pulling the plug. Run it again and it carries on. It refuses to continue if the code, bots, squads or settings have changed, so results always come from one version.
+1. Copy the [`cups/example`](../cups/example/cup.json) folder.
+2. Change the settings in `cup.json`.
+3. Check the cup:
 
-**Submitted bots don't run in containers yet.** Until they do ([TODO.md](../TODO.md), item 1), only run bots you've read.
+   ```sh
+   npm run cup -- check cups/example
+   ```
+
+4. Play the cup. The last number is the number of workers:
+
+   ```sh
+   npm run cup -- run cups/example 3
+   ```
+
+5. Check a sample of the results. This command replays 5% of the games:
+
+   ```sh
+   npm run cup -- audit cups/example 5
+   ```
+
+You can stop the organizer at any time. To continue, give the `run` command again. The organizer does not continue if the code, a bot, a squad or a setting is different.
+
+## Other commands
+
+| Command | Result |
+|---|---|
+| `npm run cup -- standings cups/example` | Shows the current standings |
+| `npm run cup -- replay cups/example 0-1-0` | Replays one game and saves the Showdown log |
 
 ## Settings
 
 | Field | Meaning |
 |---|---|
-| `name` | Shown in the standings |
-| `seed` | Any text. It decides every game's dice, so keep it private until the cup is over |
-| `gamesPerPairing` | An even number, so each side goes first equally often |
-| `entries` | Each has a `name`, an optional `author`, a `bot` (house bot or path to a `.py` file) and a `squad` (starter team or path to a text file) |
-| `models` | Leave out to turn model calls off. `{ "maxSpendUsd": 50 }` turns them on, and the cup won't start if it could cost more |
+| `name` | The name in the standings |
+| `seed` | Any text. It sets the random numbers for all the games. Keep it secret until the cup is complete |
+| `gamesPerPairing` | An even number. Thus each entry is side 0 in half of its games |
+| `entries` | Each entry has a `name`, a `bot` and a `squad`. The `author` is optional |
+| `bot` | The name of a house bot, or the path to a `.py` file |
+| `squad` | The name of a starter squad, or the path to a text file |
+| `models` | Remove this field to stop model calls. Use `{ "maxSpendUsd": 50 }` to permit them |
+
+The organizer calculates the maximum possible cost before it starts. If the cost can be more than `maxSpendUsd`, the organizer does not start.
 
 ## Model calls
 
-These need two credentials:
+Model calls need two credentials:
 
 - **Claude:** `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
 - **Jev:** set `TYPESAFE_API_KEY`
 
-A game costs at most about $0.40 for both bots together. Answers are saved in `results.jsonl`, so replays and audits don't call the models again. If a service is down, the game is played again instead of counting against a bot.
+The maximum cost of a game is about $0.40 for the two bots together. The results file keeps the answers. Thus a replay or an audit does not call the models again. If a model service fails, the organizer plays the game again. The failure does not count against a bot.

@@ -11,6 +11,7 @@
     "squad": "node scripts/check-squad.js",
     "play": "node scripts/play.js",
     "cup": "node scripts/cup.js",
+    "docs": "node scripts/check-docs.js",
     "verify": "python3 verify/run.py",
     "check-bot": "node scripts/check-bot.js",
     "trials": "node scripts/trials.js"

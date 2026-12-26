@@ -6,12 +6,16 @@ import { PRNG } from '../src/dex.js';
 import { SETS, TEAMS, team, checkTeam, parseSquad } from '../src/sets.js';
 import { gen3 } from '../src/dex.js';
 
-test('pool has 62 unique species, filed under the right generation', () => {
-  assert.equal(new Set(SPECIES).size, 62);
+test('pool has 64 unique species, filed under the right generation', () => {
+  assert.equal(new Set(SPECIES).size, 64);
   for (const g in POOL) for (const n of POOL[g]) {
     const num = gen3.species.get(n).num;
     assert.equal(num < 152 ? 1 : num < 252 ? 2 : 3, Number(g), n);
   }
+});
+test('the pool is in Pokedex order', () => {
+  const nums = SPECIES.map(n => gen3.species.get(n).num);
+  assert.deepEqual(nums, nums.toSorted((a, b) => a - b));
 });
 test('every starter set and team is legal', () => {
   assert.deepEqual(Object.keys(SETS).sort(), SPECIES.slice().sort());

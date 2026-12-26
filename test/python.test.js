@@ -148,7 +148,7 @@ test('unsafe or broken files are rejected with a reason', async () => {
   await rejects('class B:\n    pass\n', /no bot class found/);
   await rejects('def broken(:\n', /syntax error/);
   await rejects(`while True: pass\n${cls('return [0, 0]')}`, /to load/);
-  await rejects(`#${'x'.repeat(263000)}\n${cls('return [0, 0]')}`, /too large/);
+  await rejects(`#${'x'.repeat(525000)}\n${cls('return [0, 0]')}`, /too large/);
 });
 test('allowed modules do not leak their internals', async () => {
   for (const expr of ['random._os', 'random.SystemRandom', 'collections._sys', 'statistics.sys', 'enum.sys', 'pokemoncup._call', 'pokemoncup._os'])

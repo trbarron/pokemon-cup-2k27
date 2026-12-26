@@ -1,6 +1,6 @@
-# Writing a bot
+# How to write a bot
 
-A bot is one Python file with one class. If you entered the Camel Up Cup, it's the same format.
+A bot is one Python file with one class. The Camel Up Cup uses the same format.
 
 ```python
 from playerinterface import PlayerInterface
@@ -11,88 +11,128 @@ class MyBot(PlayerInterface):
         return g.legal_actions[0]
 ```
 
-`player` is your side, 0 or 1. `g` is everything you can see. Start from [`bots/StarterStan.py`](../bots/StarterStan.py), which already plays sensibly.
+`player` is your side, 0 or 1. `g` is the view. It has all the data that your bot can see.
 
-You need Node 22 or newer and Python 3.12 or newer.
+## Start
 
-```sh
-npm run check-bot -- bots/MyBot.py                          # the same checks the Cup runs
-npm run play -- bots/MyBot.py Kanto heuristic Johto 20      # play a house bot; print() output is shown
-npm run play -- bots/MyBot.py squads/mine.txt search Power  # use your own squad
-```
+You must have Node 22 or later and Python 3.12 or later.
 
-## What to return
+1. Copy [`bots/StarterStan.py`](../bots/StarterStan.py) to a new file.
+2. Change the name of the class.
+3. Check the bot. The cup uses the same limits:
 
-A list of ints, always one of `g.legal_actions`:
+   ```sh
+   npm run check-bot -- bots/MyBot.py
+   ```
+
+4. Play against a house bot. This command shows the text that your bot prints:
+
+   ```sh
+   npm run play -- bots/MyBot.py Kanto heuristic Johto 20
+   ```
+
+5. Play with your own squad:
+
+   ```sh
+   npm run play -- bots/MyBot.py squads/example.txt search Power
+   ```
+
+## Decisions
+
+For each decision, return one item from `g.legal_actions`. Each item is a list of integers.
 
 | Action | Meaning |
 |---|---|
-| `[0, i]` | Use move `i` of `g.active.moves` |
+| `[0, i]` | Use move `i` from `g.active.moves` |
 | `[1, i]` | Switch to `g.team[i]` |
-| `[2, a, b, c, d]` | Pick four from `g.team` before the battle. The first one leads |
+| `[2, a, b, c, d]` | Pick four Pokémon from `g.team`. The first one is the lead |
 
-`cup.USE_MOVE`, `cup.SWITCH` and `cup.PICK_TEAM` are names for 0, 1 and 2. The order of `g.team` can change between turns, so look Pokémon up by `species`.
+You can write `cup.USE_MOVE`, `cup.SWITCH` and `cup.PICK_TEAM` for 0, 1 and 2.
 
-## What you can see
+The sequence of `g.team` can change between turns. Use `species` to find a Pokémon.
+
+If there is only one legal choice, the engine does not call your bot.
+
+## View
 
 | Field | Meaning |
 |---|---|
-| `g.phase` | `"teampreview"` (pick four), `"move"`, or `"switch"` (replace a fainted Pokémon) |
-| `g.turn`, `g.weather` | Turn number, and weather or `None` |
-| `g.my_spikes`, `g.foe_spikes` | Layers of Spikes on each side |
-| `g.active`, `g.foe_active` | The Pokémon in play, or `None` |
-| `g.team`, `g.foe_team` | Your Pokémon, and all six opposing species |
+| `g.phase` | `"teampreview"`: pick four. `"move"`: a usual turn. `"switch"`: replace a Pokémon that fainted |
+| `g.turn` | The turn number |
+| `g.weather` | The weather, or `None` |
+| `g.my_spikes`, `g.foe_spikes` | The layers of Spikes on each side |
+| `g.active`, `g.foe_active` | The two Pokémon in the battle, or `None` |
+| `g.team` | Your Pokémon |
+| `g.foe_team` | The six opposing species |
 
-Each Pokémon has `species`, `types`, `hp_pct`, `status`, `boosts`, `item`, `ability`, `moves`, `fainted`, `is_active`, `effects`, `just_switched_in` and `protected_last_turn`. Yours also have `hp`, `max_hp`, `stats` and `pp`.
+Each Pokémon has these fields:
 
-For the opponent, `moves` lists only what has been used, and `item` and `ability` are `None` until known. `brought` is `True` once a Pokémon has appeared, `False` if it can't have been picked, and `None` while unknown.
+| Field | Meaning |
+|---|---|
+| `species`, `types`, `status`, `boosts` | The usual battle data |
+| `hp_pct` | HP as a percentage |
+| `item`, `ability` | For an opposing Pokémon, `None` until the battle shows it |
+| `moves` | For an opposing Pokémon, only the moves that it used |
+| `fainted`, `is_active` | `True` or `False` |
+| `effects` | Substitute, Leech Seed, confusion, Taunt and Encore |
+| `just_switched_in`, `protected_last_turn` | `True` or `False` |
+| `hp`, `max_hp`, `stats`, `pp` | Only for your Pokémon |
+| `brought` | `True`: the Pokémon is a pick. `False`: it is not a pick. `None`: not known |
 
 ## Tools
 
-| Call | Returns |
+| Call | Result |
 |---|---|
-| `cup.damage(attacker, target, move, g)` | Average damage as a share of full HP |
-| `cup.best_damage(attacker, target, g)` | The best move's damage times its accuracy |
-| `cup.accuracy(move, g)` | Chance to hit, 0 to 1 |
-| `cup.effectiveness("Water", target, g)` | Type multiplier |
-| `cup.likely_moves(mon)` | Moves shown so far, filled up to four with likely ones |
-| `cup.speed(mon, g)` | Speed after boosts, paralysis and weather |
-| `cup.MOVES["surf"]`, `cup.SPECIES["Lapras"]` | Move and species facts |
-| `cup.sandbox(g)` | A simulator for looking ahead |
+| `cup.damage(attacker, target, move, g)` | The average damage, as a fraction of maximum HP |
+| `cup.best_damage(attacker, target, g)` | The damage of the best move, multiplied by its accuracy |
+| `cup.accuracy(move, g)` | The chance to hit, from 0 to 1 |
+| `cup.effectiveness("Water", target, g)` | The type multiplier |
+| `cup.speed(mon, g)` | The Speed after boosts, paralysis and weather |
+| `cup.likely_moves(mon)` | The known moves and the probable moves, to a total of four |
+| `cup.MOVES["surf"]`, `cup.SPECIES["Lapras"]` | Data about a move or a species |
+| `cup.sandbox(g)` | A simulator |
 
-The sandbox makes one guess at the opponent's hidden picks, moves, items and stats, so it can be wrong. Call it again for another guess.
+The tools estimate the stats of an opposing Pokémon.
+
+### Simulator
+
+The simulator makes one guess about the hidden data. The guess can be incorrect. Call `cup.sandbox(g)` again to get a different guess. The limit is 64 for each decision.
 
 ```python
 box = cup.sandbox(g)
 foe_action = box.foe_state.legal_actions[0]
-after = box.step([0, 1], foe_action, seed=1)  # a new state like g, or None if illegal
+after = box.step(g.legal_actions[0], foe_action, seed=1)
 ```
 
-Reuse a `seed` to compare options on the same dice. `extra_turns` (up to 5) lets Heuristic Hank play on for both sides first.
+`after` is a view of the next state. It is `None` if one of the actions is not legal.
 
-## Keeping notes
+To compare two actions, use the same `seed` for the two. Set `extra_turns` to a maximum of 5 to continue the simulation. Heuristic Hank then plays the two sides.
 
-Anything you store on your class, or on `self` if you write `def move(self, player, g)`, lasts for the whole match.
+## Notes
+
+Your bot can keep notes from turn to turn. Put the data on your class:
 
 ```python
 class MyBot(PlayerInterface):
     seen = []
 
     def move(player, g):
-        MyBot.seen.append((g.turn, g.foe_active and g.foe_active.species))
+        MyBot.seen.append(g.turn)
         return g.legal_actions[0]
 ```
 
-Each match starts fresh. Notes are also lost if your bot ignores the time limit and has to be restarted.
+You can also write `def move(self, player, g)` and put the data on `self`.
 
-## Asking a model
+The notes do not stay for the next game. If your bot ignores the time limit, the engine starts it again and the notes are lost.
 
-| Call | Per game | Returns |
+## Model calls
+
+| Call | Calls in each game | Result |
 |---|---|---|
 | `cup.ask_opus(prompt, system="")` | 1 | Text, or `None` |
 | `cup.ask_sonnet(prompt, system="")` | 3 | Text, or `None` |
 | `cup.ask_jev(prompt, options)` | 5 | `(index, confidence)`, or `None` |
-| `cup.calls_left("opus")` | | How many remain |
+| `cup.calls_left("opus")` | No limit | The number of calls that remain |
 
 ```python
 options = [str(a) for a in g.legal_actions]
@@ -101,27 +141,32 @@ if answer:
     return g.legal_actions[answer[0]]
 ```
 
-Write the prompt yourself; the model sees only what you send. Waiting doesn't use your time limit. Always handle `None`: calls run out, answers can be empty, and models are off in local play.
+The model sees only the text that you send. The time for an answer does not count against your time limit.
 
-## How fast things are
+Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off in `npm run play` and `npm run check-bot`.
 
-Measured on a four-core mini PC. You have 5 seconds per decision.
+[The rules](../RULES.md) give the size limits.
+
+## Speed
+
+We measured these times on a small computer with four cores. The time limit is 5 seconds for each decision.
 
 | Call | Time |
 |---|---|
-| `cup.damage()`, `cup.speed()` and similar | Under 10 µs |
+| `cup.damage()`, `cup.speed()` and equivalent calls | Less than 10 µs |
 | `cup.sandbox(g)` | 2 ms |
-| `box.step()` | 2 ms, so roughly 2,500 per decision |
+| `box.step()` | 2 ms. This gives about 2,500 steps for each decision |
 | `box.step(extra_turns=3)` | 4 ms |
-
-The damage helpers are plain Python, so rewriting them gains little. Bots can't include compiled code.
 
 ## Limits
 
-- **Time:** 5 seconds per decision. If a bot is late, crashes or returns something illegal, its first legal choice is played.
-- **Imports:** `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`, plus the two game modules.
-- **Not allowed:** files, network, `eval`, `exec`, and names like `__class__`. One file, up to 256 KB.
-- **Repeatable:** a match must play out the same way every time. `random` is seeded for you, so it's fine to use. `time` isn't available, so limit searches by count.
-- Your bot isn't called when it has only one legal choice.
+- **Size.** One file, with a maximum size of 512 KB.
+- **Time.** 5 seconds for each decision.
+- **Errors.** If your bot fails, is late or gives an illegal answer, the engine plays the first legal choice.
+- **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
+- **Not available.** Files, the network, `time`, `eval`, `exec` and names such as `__class__`.
+- **Same result each time.** The engine sets the seed for `random`. To limit a search, count the steps.
 
-House bots are JavaScript files in `bots/`, with a `decide(view, { rng, sandbox })` function that returns an index into `view.legal`.
+## House bots
+
+The house bots are JavaScript files in `bots/`. Each one has a `decide(view, { rng, sandbox })` function. The function returns an index into `view.legal`.

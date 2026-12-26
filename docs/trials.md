@@ -1,65 +1,77 @@
 # Trial results
 
-**Run:** 2026-12-26 · Gen 3 singles, 62-species pool, item clause, models off · Showdown simulator 0.11.11 · deterministic house bots
+**Date:** 2026-12-26. **Setup:** Gen 3 single battles, 64 species, item clause, model calls off, Pokémon Showdown 0.11.11.
 
-**Verdict:** go ahead with singles, bringing six and picking four. Better bots win clearly more often than they did in doubles. Squad matchups still matter a lot, so each Cup pairing needs many games and a varied field.
+**Conclusion:** The format is good. A better bot wins more frequently. The matchup between two squads also has a large effect, so a cup needs many games and many different squads.
 
-## Do better bots win?
+## Bots
 
-These trials swap squads between the bots on the same seed, to measure the bots alone. The Cup itself doesn't swap. Margins are 95% intervals for independent games.
+In these trials, the two bots play each game two times and exchange squads. This method measures only the bots. In a cup, the bots do not exchange squads.
 
-| Matchup | Squads | Games | First bot won |
-|---|---|---|---|
-| Max Damage v Random | Starter | 192 | 97% |
-| Heuristic v Random | Starter | 192 | 97% |
-| Search v Random | Starter | 32 | 100% |
-| Heuristic v Max Damage | Starter | 640 | 75% ± 4 |
-| Heuristic v Max Damage | Random | 2,400 | 70% ± 2 |
-| Search v Max Damage | Starter | 64 | 77% ± 12 |
-| Search v Heuristic | Starter | 128 | 48% ± 9 |
-| Search v Heuristic | Random | 300 | 54% ± 6 |
+The margin is the 95% interval for independent games.
 
-Search is not proven better than the heuristic. On random squads it scored 54%, 59% and 54% across three versions of the pool and rules, so any edge is small.
+| First bot | Second bot | Squads | Games | First bot won |
+|---|---|---|---|---|
+| Max Damage Max | Random Randy | Starter | 192 | 97% ± 7 |
+| Heuristic Hank | Random Randy | Starter | 192 | 97% ± 7 |
+| Search Sage | Random Randy | Starter | 32 | 100% |
+| Heuristic Hank | Max Damage Max | Starter | 640 | 75% ± 4 |
+| Heuristic Hank | Max Damage Max | Random | 2,400 | 72% ± 2 |
+| Search Sage | Max Damage Max | Starter | 64 | 77% ± 12 |
+| Search Sage | Heuristic Hank | Starter | 128 | 48% ± 9 |
+| Search Sage | Heuristic Hank | Random | 300 | 57% ± 6 |
 
-## Pick four from six, or a fixed four?
+Search Sage is probably a little better than Heuristic Hank. On random squads, it won 54%, 59%, 54% and 57% in four versions of the rules and the pool.
 
-Heuristic v Max Damage on random squads, 2,400 games each:
+## Picks
 
-| Format | Better bot won | Typical swing from the squad matchup |
+Heuristic Hank and Max Damage Max played 2,400 games with each format. The squads were random.
+
+| Format | Better bot won | Usual effect of the squad matchup |
 |---|---|---|
-| Bring 6, pick 4 | 70% | 24 points |
-| Fixed squad of 4 | 63% | 26 points |
+| Bring six, pick four | 72% | 21 points |
+| Four Pokémon, no picks | 62% | 28 points |
 
-Part of the gain is that Max Damage picks its four at random. To isolate picking, the heuristic played a copy of itself that picked at random. The smart picker won 62% of 1,600 games. That check was run on an earlier pool.
+Thus the format with picks gives a better measurement of the bot. Max Damage Max picks at random, and this causes part of the difference.
 
-## Species balance
+A different trial measured only the picks. Heuristic Hank played against a copy that picked at random. The bot with good picks won 62% of 1,600 games. That trial used an earlier pool.
 
-Each pilot played both sides of 4,000 games with random squads, about 790 appearances per species. Figures average the two pilots and count every squad the species was in, picked or not. 48 of 62 species land between 45% and 55%.
+## Species
+
+Two bots each played 4,000 games against a copy of themselves. The squads were random. Each species was in about 750 squads for each bot. The table shows the average for the two bots.
 
 | Strongest | Win rate | Weakest | Win rate |
 |---|---|---|---|
-| Lanturn | 61% | Camerupt | 41% |
-| Kangaskhan | 60% | Togetic | 42% |
-| Primeape | 60% | Absol | 44% |
-| Lapras | 58% | Sableye | 44% |
-| Quagsire | 56% | Aggron | 44% |
+| Kangaskhan | 60% | Camerupt | 42% |
+| Lanturn | 59% | Shiftry | 43% |
+| Electabuzz | 57% | Sableye | 43% |
+| Primeape | 57% | Meditite | 44% |
+| Quagsire | 56% | Togetic | 44% |
 
-The three starters are close together: Blastoise 54%, Charizard 53%, Venusaur 47%. Before they went in, all nine fully evolved starters were screened. Swampert was the strongest at 61%.
+- 49 of the 64 species have a win rate from 45% to 55%.
+- The starters are Charizard at 56%, Blastoise at 56% and Venusaur at 48%.
+- The two newest species are Metang at 46% and Qwilfish at 45%.
 
-## Starter teams
+## Starter squads
 
-In Heuristic v Max Damage non-mirror games, Kanto won 55%, Power 52%, Johto 50% and Control 43%.
+These win rates are from Heuristic Hank against Max Damage Max. They do not include games between two equal squads.
 
-Squads made only of Gen 3 species won 16% to 25% against the other test squads (on an earlier pool), so none is used as a starter.
+| Squad | Win rate |
+|---|---|
+| Kanto | 55% |
+| Power | 52% |
+| Johto | 50% |
+| Control | 43% |
 
-## Limits
+## Limits of these results
 
-- Each species was tested with one default moveset, so this measures the set as much as the species.
-- The heuristic is a simple pilot. Slower support and stalling sets may be underrated.
-- No illegal choices or bot errors occurred. Fewer than 1% of games in every trial reached the 100-turn cap.
+- Each species has only one default set. The results measure the set and the species together.
+- The bots use simple methods. A species that needs careful play can be stronger than its result.
+- There were no illegal choices and no bot errors.
+- A maximum of 1% of the games in each trial stopped at the turn limit.
 
-## Earlier doubles version
+## First prototype
 
-The first prototype was six-on-six doubles. There, the heuristic beat Max Damage 57% of the time on starter teams and 64% on random teams. The code and results are in `archive/doubles-prototype.tar.gz`.
+The first prototype used double battles with six Pokémon on each side. Heuristic Hank won 57% of the games against Max Damage Max with starter squads. With random squads, it won 64%. The code and the results are in `archive/doubles-prototype.tar.gz`.
 
-`scripts/run-all.sh` repeats the main trials.
+`scripts/run-all.sh` plays the main trials again.

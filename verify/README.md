@@ -1,34 +1,52 @@
-# Verification
+# How we verify the organizer
 
-`npm run verify` checks the two parts of the Cup we wrote ourselves: the match loop in `src/engine.js` and the organizer in `src/organizer.js`. It takes about two minutes and needs Java. The first run downloads a pinned TLA+ tool. The approach and runner come from the Camel Up Cup.
+`npm run verify` checks two parts of the code: the match engine and the organizer. The method comes from the Camel Up Cup.
 
-| Stage | What it does |
+You must have Java. The first run downloads the TLA+ tool. A full run takes about two minutes.
+
+| Stage | Work |
 |---|---|
-| 1. Model checking | Explores every reachable state of small matches and cups in the TLA+ specs |
-| 2. Trace validation | Records real matches and real cup runs, then has TLA+ confirm each step is one the spec allows |
-| 3. Seeded bugs | Breaks the specs 11 ways and copies of the real code 13 ways. Every break must be caught |
+| 1. Model check | TLA+ finds every possible state of small games and small cups |
+| 2. Trace check | The script records real games and real cups. TLA+ makes sure that the specification permits each step |
+| 3. Planted bugs | The script puts 11 bugs in the specifications and 13 bugs in copies of the code. The checks must find all of them |
 
-## What is checked
+## Match engine
 
-**Match** (`tla/Match.tla`)
-- Nothing happens until every side that must choose has chosen, and choices can't change.
-- A bot that crashes, stalls or answers illegally gets the fallback choice and can't stop the match.
-- Every match ends, and the right side wins, including ties and the turn limit.
+[`tla/Match.tla`](tla/Match.tla) proves these properties for small games:
 
-**Cup** (`tla/Cup.tla`)
-- Every pairing plays the same number of games, and each entry goes first equally often.
-- Each game gets exactly one result, however often workers or the organizer die.
-- A result counts only once it's safely on disk. Half-written lines are removed.
-- Standings are published only when every game is finished, and the cup always finishes.
+- The battle does not continue until each necessary side makes a decision.
+- A side cannot change its decision.
+- If a bot fails, is late or gives an illegal answer, the engine plays the first legal choice.
+- Each game stops.
+- The correct side wins. This includes ties and the turn limit.
 
-In stage 2, bots fail at random and answer in either order, workers die, and the organizer crashes mid-write. The results file is read back from disk after every step.
+## Organizer
 
-## What is not checked
+[`tla/Cup.tla`](tla/Cup.tla) proves these properties for small cups:
 
-- **Battle rules.** Pokémon Showdown decides what happens inside a turn. The spec allows any outcome the format permits.
-- **Hidden information.** Ordinary tests in `test/engine.test.js` cover what each side can see.
-- **Breaking a turn-limit tie by HP.** The spec allows any result when both sides have the same number left.
-- **Python and model calls.** See `test/python.test.js` and `test/models.test.js`.
-- **Two organizers at once.** The spec assumes a lock file keeps them apart. `test/organizer.test.js` tests the lock.
+- Each pairing plays the same number of games.
+- Each entry is side 0 in half of its games.
+- Each game has one result, even if a worker or the organizer stops suddenly.
+- A result counts only after the organizer saves it to disk.
+- The organizer removes an incomplete line from the results file.
+- The organizer publishes the standings only when all the games are complete.
+- Each cup becomes complete.
 
-Model checking covers small cups (up to 3 entries), not every size. `npm run verify -- --fast` skips stage 3, and `--seed N` repeats a run.
+In stage 2, bots fail at random and workers stop at random. The organizer also stops at random, and sometimes leaves an incomplete line. The script reads the results file from disk after each step.
+
+## Limits
+
+- **Battle rules.** Pokémon Showdown calculates each turn. The specification permits each outcome that the format permits.
+- **Hidden data.** `test/engine.test.js` checks the data that each side can see.
+- **HP at the turn limit.** If the two sides have the same number of Pokémon, the specification permits any result.
+- **Python and models.** `test/python.test.js` and `test/models.test.js` check these parts.
+- **Two organizers.** The specification has only one organizer. A lock file stops a second one. `test/organizer.test.js` checks the lock.
+- **Size.** The model check uses a maximum of three entries.
+
+## Options
+
+| Option | Result |
+|---|---|
+| `npm run verify -- --fast` | Does not do stage 3 |
+| `npm run verify -- --seed 7` | Uses the same random numbers again |
+| `npm run verify -- -v` | Shows the TLA+ output for a failure |

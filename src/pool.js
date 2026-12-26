@@ -1,12 +1,20 @@
-// The season pool. Gen 1 first, then Gen 2, then Gen 3. Includes some Pokemon that can still evolve.
+// The pool, in Pokedex order. Some of these can still evolve.
 export const POOL = {
-  1: ['Arbok', 'Arcanine', 'Blastoise', 'Charizard', 'Clefable', 'Dewgong', 'Electabuzz', 'Electrode',
-    'Haunter', 'Hitmonlee', 'Hypno', 'Kabutops', 'Kangaskhan', 'Lapras', 'Magmar', 'Mr. Mime', 'Nidoking',
-    'Nidoqueen', 'Ninetales', 'Omastar', 'Persian', 'Pidgeot', 'Pinsir', 'Poliwrath', 'Primeape', 'Raichu',
-    'Rapidash', 'Sandslash', 'Scyther', 'Venomoth', 'Venusaur', 'Victreebel'],
-  2: ['Ampharos', 'Azumarill', 'Elekid', 'Furret', 'Girafarig', 'Gligar', 'Granbull', 'Hitmontop', 'Lanturn', 'Mantine',
-    'Misdreavus', 'Piloswine', 'Politoed', 'Quagsire', 'Sneasel', 'Stantler', 'Togetic', 'Xatu'],
-  3: ['Absol', 'Aggron', 'Altaria', 'Banette', 'Camerupt', 'Meditite', 'Minun', 'Plusle', 'Sableye', 'Shiftry', 'Vibrava', 'Vigoroth'],
+  1: [
+    'Venusaur', 'Charizard', 'Blastoise', 'Pidgeot', 'Arbok', 'Raichu', 'Sandslash', 'Nidoqueen', 'Nidoking',
+    'Clefable', 'Ninetales', 'Venomoth', 'Persian', 'Primeape', 'Arcanine', 'Poliwrath', 'Victreebel', 'Rapidash',
+    'Dewgong', 'Haunter', 'Hypno', 'Electrode', 'Hitmonlee', 'Kangaskhan', 'Mr. Mime', 'Scyther', 'Electabuzz',
+    'Magmar', 'Pinsir', 'Lapras', 'Omastar', 'Kabutops',
+  ],
+  2: [
+    'Furret', 'Lanturn', 'Togetic', 'Xatu', 'Ampharos', 'Azumarill', 'Politoed', 'Quagsire', 'Misdreavus',
+    'Girafarig', 'Gligar', 'Granbull', 'Qwilfish', 'Sneasel', 'Piloswine', 'Mantine', 'Stantler', 'Hitmontop',
+    'Elekid',
+  ],
+  3: [
+    'Shiftry', 'Vigoroth', 'Sableye', 'Aggron', 'Meditite', 'Plusle', 'Minun', 'Camerupt', 'Vibrava',
+    'Altaria', 'Banette', 'Absol', 'Metang',
+  ],
 };
 export const SPECIES = Object.values(POOL).flat();
 export const PICK = 4;

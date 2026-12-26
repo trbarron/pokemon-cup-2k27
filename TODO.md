@@ -1,96 +1,112 @@
-# To do
+# Work list
 
-The shared work list for Pokémon Cup 2k27. Anyone, person or agent, can take an item.
+This list has the open work for Pokémon Cup 2k27. Each person or agent can claim an item.
 
-## How to work on this together
+## How to work together
 
-1. **Pull `main` first**, then read this file, the [README](README.md) and [RULES.md](RULES.md).
-2. **Claim one item** by setting its status to `in progress: <name>, <date>`. Commit and push that change alone before you start. If the push is rejected, pull and check nobody else took it.
-3. **Work in your own clone or git worktree.** Don't share a checkout with another agent.
-4. **Stay inside the files the item lists.** If you need others, say so in the item so nobody else edits them.
-5. **Before pushing**, run `npm test`. If you touched `src/engine.js` or `src/organizer.js`, also run `npm run verify`.
-6. **When done**, move the item to Done with one line on the outcome, in the same commit as the work.
-7. **If you stop early**, set the status back to `open` and add what you learned.
+1. Pull `main`. Read this file, the [README](README.md) and the [rules](RULES.md).
+2. Select an item with the status `open`.
+3. Change its status to `in progress: <name>, <date>`. Commit and push only this change. This claims the item.
+4. If Git rejects the push, pull again. Make sure that the item is still open.
+5. Work in your own clone or Git worktree. Do not use the same checkout as a different agent.
+6. Change only the files that the item lists. If you must change other files, add them to the item first.
+7. Run `npm test` and `npm run docs`. If you changed `src/engine.js` or `src/organizer.js`, also run `npm run verify`.
+8. Move the item to "Complete" in the same commit as the work. Write one line about the result.
 
-Items marked **Tyler decides** need an answer before work starts. Don't guess.
+If you stop before the end, change the status to `open`. Write the things that you learned.
 
-Changing the pool, default sets, house bots or engine makes `results/` and `docs/trials.md` out of date. Rerun `scripts/run-all.sh` (about 8 minutes) and update both together. Never change code while a cup or trial is running.
+**CAUTION:** Do not change the code during a cup or a trial. The results become incorrect.
 
-## Must be done before entries open
+If you change the pool, the default sets, a house bot or the engine, the trial results are out of date. Run `scripts/run-all.sh` and update `docs/trials.md` in the same commit. The script takes about 8 minutes.
 
-### 1. Run submitted bots in containers
+**Tyler decides** means that the item needs an answer from Tyler. Do not guess the answer.
+
+## Before we accept entries
+
+### 1. Run bots in containers
 - **Status:** open
-- **Why:** `python/sandbox.py` catches mistakes and casual cheating. It isn't a security boundary.
-- **Do:** start `python/worker.py` in a container with no network, a read-only filesystem, an unprivileged user, dropped capabilities, and memory and CPU limits. Only the bot file and `python/` should be visible. Model calls already go through the engine, so bots need no network.
-- **Files:** `src/python-bot.js` (how the worker is started), new `docker/`, `scripts/cup.js`
-- **Done when:** `cup run` uses containers by default, a test bot can't read other files or open a socket, a bot that eats memory only loses its own choices, and the time added per match is recorded here.
+- **Reason:** `python/sandbox.py` finds errors and simple cheats. It does not protect the computer.
+- **Work:** Start `python/worker.py` in a container. The container must have no network, a read-only file system and a user without privileges. Set limits for memory and CPU. The container must contain only the bot file and `python/`.
+- **Files:** `src/python-bot.js`, `scripts/cup.js`, new `docker/`
+- **Complete when:**
+  - `cup run` uses containers by default.
+  - A test bot cannot read other files or open a network connection.
+  - A bot that uses too much memory loses only its own decisions.
+  - This file gives the extra time for each game.
 
-### 2. Try the model calls for real
-- **Status:** open. Needs an Anthropic credential and a TypeSafe key.
-- **Why:** `src/models.js` is tested only against stand-ins. No real call has been made.
-- **Do:** play about 10 games with a bot that uses all nine calls. Measure cost, wait time, and how often an answer is empty because thinking used up the output cap.
-- **Files:** `src/models.js`
-- **Done when:** the caps and `effort` are confirmed or changed, and the measured cost per game is in RULES.md.
+### 2. Test the model calls with the real services
+- **Status:** open. This item needs a Claude credential and a TypeSafe key.
+- **Reason:** The tests use replacements for the services. We did not make a real call.
+- **Work:** Write a bot that uses all nine calls. Play about 10 games. Measure the cost, the time for each answer and the number of empty answers. An answer is empty when the thinking uses all the output tokens.
+- **Files:** `src/models.js`, `RULES.md`
+- **Complete when:** The limits and the `effort` setting are correct, and `RULES.md` gives the measured cost.
 
-### 3. Set the final rules
+### 3. Complete the rules
 - **Status:** open. **Tyler decides.**
-- The submission deadline, and whether people can replace an entry before it.
-- Games per pairing. Two is the current plan. Results will be noisy: with 10 entrants, each plays only 18 games.
-- How a tie for first is broken.
-- Entries per person.
-- Whether to keep 5 seconds per decision.
+- The last day for entries. The proposal is February 14, 2027.
+- Permission to replace an entry before the last day.
+- The number of games for each pairing. The plan is two. With 10 entries, each entry then plays only 18 games. Luck has a large effect on 18 games.
+- The method to separate two entries with the same win rate.
+- The maximum number of entries for each person.
 
-### 4. Submission form
-- **Status:** open, after item 3
-- **Do:** adapt the Camel Up form on tylerbarron.com to take a bot file and a squad, and queue them. The site must never run submitted code.
-- **Files:** the website repo, not this one
-- **Watch out:** bots can be 256 KB here, against 64 KB for Camel Up. Camel Up emails the full source, and Amazon SNS messages max out at 256 KB, so send a notice instead of the code.
-- **Done when:** a test entry goes from the form into a cup folder that passes `npm run cup -- check`.
+### 4. Make the entry form
+- **Status:** open. Complete item 3 first.
+- **Work:** Change a copy of the Camel Up form on tylerbarron.com. The form must accept a bot file and a squad. The website must not run the code.
+- **Files:** The website repository
+- **CAUTION:** A bot can be 512 KB. The Camel Up form sends all the code in an Amazon SNS message, and the limit for a message is 256 KB. Send only a notice. Make sure that the storage accepts 512 KB.
+- **Complete when:** A test entry goes from the form to a cup folder, and `npm run cup -- check` accepts it.
 
-## Making it good
+## Improvements
 
-### 5. Something to watch
+### 5. Make the cup easy to watch
 - **Status:** open
-- **Why:** the plan is to record or livestream the tournament if there's interest.
-- **Do:** turn a finished game's log into a replay people can watch, with names and picks shown. `npm run cup -- replay` already saves the Showdown log, and `playMatch({ onEvent })` reports each step. Decide an order for showing games that keeps the winner unclear until late.
-- **Files:** new `src/show/` or similar, `scripts/cup.js`
-- **Done when:** a whole example cup can be watched start to finish without touching the terminal.
+- **Reason:** We want to record or stream the cup if people are interested.
+- **Work:** Make a replay from the log of a game. Show the names and the picks. Find a sequence of games that keeps the winner unknown for a long time.
+- **Help:** `npm run cup -- replay` saves the Showdown log. `playMatch({ onEvent })` reports each step.
+- **Files:** `scripts/cup.js`, new `src/show/`
+- **Complete when:** A person can watch the full example cup without the terminal.
 
-### 6. Look for squads that break the game
+### 6. Find squads that are too strong
 - **Status:** open
-- **Why:** trials use one default moveset per species. A strong player will find better ones.
-- **Do:** try Belly Drum Azumarill, Belly Drum and Swords Dance Charizard, Sleep Powder with Swords Dance Venusaur, and Kangaskhan's best sets, against varied squads.
-- **Files:** scratch squads, then `docs/trials.md`
-- **Done when:** there's a ban recommendation for each, backed by at least 1,000 games.
+- **Reason:** The trials use one default set for each species. A good player can find better sets.
+- **Work:** Test these sets against many different squads:
+  - Azumarill with Belly Drum
+  - Charizard with Belly Drum, and with Swords Dance
+  - Venusaur with Sleep Powder and Swords Dance
+  - The best sets for Kangaskhan
+- **Files:** `docs/trials.md`
+- **Complete when:** Each set has a recommendation from a minimum of 1,000 games.
 
-### 7. A stronger house bot
+### 7. Make a stronger house bot
 - **Status:** open
-- **Why:** Search Sage isn't proven better than Heuristic Hank (54% ± 6 on random squads).
-- **Files:** `bots/search.js` or a new file in `bots/`
-- **Done when:** it beats Hank in a swapped trial on random squads by a margin clearly outside the error bars, on seeds it wasn't tuned on.
+- **Reason:** Search Sage is only a little better than Heuristic Hank.
+- **Files:** `bots/search.js`, or a new file in `bots/`
+- **Complete when:** The bot wins a trial on random squads by more than the margin of error. Do not use the seeds from its development.
 
-### 8. Example bot that uses notes and models
-- **Status:** open, best after item 2
-- **Files:** new file in `bots/`, `docs/writing-a-bot.md`
-- **Done when:** it passes `check-bot` with models on and off.
+### 8. Write an example bot with notes and model calls
+- **Status:** open. Complete item 2 first.
+- **Files:** `docs/writing-a-bot.md`, new file in `bots/`
+- **Complete when:** `check-bot` accepts the bot with model calls on and off.
 
-### 9. Even out the starter teams
+### 9. Balance the starter squads
 - **Status:** open
-- **Why:** Control is the weakest at 43%. See [the trials](docs/trials.md).
+- **Reason:** The Control squad wins only 43% of its games. Refer to the [trial results](docs/trials.md).
 - **Files:** `TEAMS` in `src/sets.js`
 
-### 10. Automatic checks on GitHub
+### 10. Check each push on GitHub
 - **Status:** open
-- **Do:** run `npm test` and `npm run verify` on every push.
+- **Work:** Run `npm test`, `npm run docs` and `npm run verify` for each push.
 - **Files:** new `.github/workflows/`
 
-### 11. Licence and artwork
+### 11. Select a licence and approve the art
 - **Status:** open. **Tyler decides.**
-- The repo has no licence. The sprites are Nintendo's artwork, taken from Pokémon Showdown.
+- The repository has no licence. The sprites are Nintendo art from Pokémon Showdown.
 
-## Done
+## Complete
 
-- 2026-12-26: match engine, species pool, four house bots and balance trials
-- 2026-12-26: Python bot interface, checker and starter bot
-- 2026-12-26: organizer that plays, resumes, audits and ranks a cup, checked with TLA+
-- 2026-12-26: model calls through the engine, with saved answers for replays (not yet tried live)
+- 2026-12-26: Match engine, species pool, house bots and trials
+- 2026-12-26: Python interface, bot checker and starter bot
+- 2026-12-26: Organizer with TLA+ checks
+- 2026-12-26: Model calls with saved answers. Refer to item 2 for the test with real services
+- 2026-12-26: Pool of 64 species in Pokédex sequence, and a file limit of 512 KB
+- 2026-12-26: All documents in Simplified Technical English
