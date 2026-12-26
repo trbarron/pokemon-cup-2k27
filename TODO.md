@@ -45,9 +45,9 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Complete when:** A person can watch the full example cup without the terminal.
 
 ### 7. Make a stronger house bot
-- **Status:** open
+- **Status:** in progress: Gemini (with Tyler), 2026-12-26
 - **Reason:** Search Sage is only a little better than Heuristic Hank.
-- **Files:** `bots/search.js`, or a new file in `bots/`
+- **Files:** `bots/search.js`, `docs/trials.md`, `results/`
 - **Complete when:** The bot wins a trial on random squads by more than the margin of error. Do not use the seeds from its development.
 
 ### 8. Write an example bot with notes and model calls
@@ -56,9 +56,9 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Complete when:** `check-bot` accepts the bot with model calls on and off.
 
 ### 9. Balance the starter squads
-- **Status:** open
+- **Status:** in progress: Gemini (with Tyler), 2026-12-26
 - **Reason:** The Control squad wins only 43% of its games. Refer to the [trial results](docs/trials.md).
-- **Files:** `TEAMS` in `src/sets.js`
+- **Files:** `TEAMS` in `src/sets.js`, `docs/roster.html`, `docs/trials.md`, `results/`
 
 ## Complete
 
