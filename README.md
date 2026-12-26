@@ -15,9 +15,20 @@ This repository has the rules, the match engine, the organizer, the house bots a
 - [Work list](TODO.md)
 - [Writing style](docs/style.md)
 
-## Install
+## Write a bot
 
-You must have Node 22 or later. To run Python bots, you must also have Python 3.12 or later.
+You need only Python 3.12 or later:
+
+```sh
+python3 cup.py check bots/StarterStan.py
+python3 cup.py play bots/StarterStan.py Kanto heuristic Johto 20
+```
+
+Refer to [how to write a bot](docs/writing-a-bot.md).
+
+## Work on this repository
+
+You must have Node 22 or later and Python 3.12 or later.
 
 ```sh
 npm install --ignore-scripts
@@ -60,6 +71,8 @@ The house bots do not use models. The same view always gives the same decision.
 | `src/organizer.js`, `src/cup-player.js`, `scripts/cup.js` | Schedule, results file, standings and the `cup` command |
 | `src/show/` | Makes the page that plays a cup |
 | `src/models.js` | Model calls, limits and saved answers |
+| `cup.py` | Commands for people who write bots |
+| `src/history.js` | The public events of a game |
 | `src/python-bot.js` | Runs each Python bot in its own process |
 | `src/container.js` | Runs a Python bot in a container |
 | `src/calc.js` | Damage estimates |

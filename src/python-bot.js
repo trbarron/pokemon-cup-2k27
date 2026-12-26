@@ -144,14 +144,14 @@ export async function pythonBot(path, { limit = MOVE_LIMIT_S, output = 'ignore',
       await worker.ready();
       return {
         name,
-        async decide(view, { rng, sandbox }) {
+        async decide(view, { rng, sandbox, history }) {
           if (worker.dead) { worker = new Worker(path, { limit, output, container }); await worker.ready(); }
           worker.desk = new Desk(view, sandbox);
           worker.models = models;
           models.turn = view.turn; // for the show
           const { legal, ...rest } = view;
           const id = ++turn;
-          worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions: actionsOf(view) } });
+          worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions: actionsOf(view), history: history?.() ?? [] } });
           const result = await worker.next(limit * 1000 + GRACE_MS);
           if (result.error) throw Object.assign(new Error(result.error), { timeout: result.timeout });
           const index = pick(view, result.action);

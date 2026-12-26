@@ -66,7 +66,7 @@ ${step(4, 'Win the battle', `<p>Gen 3 singles at level 100. Knock out all four. 
 </div>
 <section><h2>The pool</h2><div class="pool">${SPECIES.map(n => mon(n)).join('')}</div>
 <div class="key">${Object.entries(POOL).map(([g, l]) => `<span>Gen ${g}: ${l.length}</span>`).join('')}</div></section>
-<section><h2>Ask for help</h2><p>Each game, your bot can call AI models. Everyone gets the same budget.</p><div class="three"><div><b>1</b><h3>Claude Opus</h3>Deep thinking for one big moment</div><div><b>3</b><h3>Claude Sonnet</h3>Quicker advice</div><div><b>5</b><h3>Jev</h3>Fast picks from a list</div></div></section>
+<section><h2>Ask for help</h2><p>Each game, your bot can call AI models. Pick Anthropic, OpenAI or Google for each call.</p><div class="three"><div><b>1</b><h3>Large model</h3>Claude Sonnet, GPT Sol or Gemini Helium</div><div><b>3</b><h3>Small model</h3>Claude Haiku, GPT Luna or Gemini Flash-Lite</div><div><b>5</b><h3>Jev</h3>Fast picks from a list</div></div></section>
 <section><h2>Good to know</h2><ul class="know"><li class="full"><strong>Gen 3 rules and moves:</strong> no Fairy type, no Trick Room. Moves are physical or special by type.</li><li><strong>Item clause:</strong> no two Pokémon in a squad can hold the same item.</li><li><strong>Allowed:</strong> Explosion, sleep moves (one foe asleep at a time).</li><li><strong>Banned:</strong> Swagger, evasion moves, one-hit KOs.</li><li><strong>If your bot crashes:</strong> its first legal choice is played.</li></ul></section>
 </main></body></html>`;
 writeFileSync(new URL('../docs/infographic.html', import.meta.url), html);

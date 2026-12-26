@@ -49,13 +49,23 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 Each bot has these calls in each game:
 
-| Model | Calls | Maximum input for each call | Maximum output for each call |
+| Size | Calls | Maximum input for each call | Maximum output for each call |
 |---|---|---|---|
-| Claude Opus | 1 | 24,000 bytes, about 8,000 tokens | 4,000 tokens. This includes the thinking |
-| Claude Sonnet | 3 | 12,000 bytes, about 4,000 tokens | 2,000 tokens. This includes the thinking |
+| Large | 1 | 24,000 bytes, about 8,000 tokens | 4,000 tokens. This includes the thinking |
+| Small | 3 | 12,000 bytes, about 4,000 tokens | 2,000 tokens. This includes the thinking |
 | Jev | 5 | 12,000 bytes, about 4,000 tokens | One selection from a maximum of 255 options |
 
-A call can give no answer. Your bot must be able to continue without one.
+For each large or small call, your bot selects the company:
+
+| Company | Large | Small |
+|---|---|---|
+| Anthropic | Claude Sonnet 5.6 | Claude Haiku 5.5 |
+| OpenAI | GPT-6.2 Sol | GPT-6 Luna |
+| Google | Gemini Helium | Gemini 2.5 Flash-Lite |
+
+The models of one size have almost the same price. A model can become unavailable before the cup. Then we use a different model from the same company, at the same price.
+
+A call can give no answer. This occurs if the model refuses, if a filter stops the text, or if the thinking uses all the output. The call is still used. Your bot must be able to continue without an answer.
 
 ## Dates
 

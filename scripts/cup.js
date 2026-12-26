@@ -10,7 +10,7 @@ import { Ledger, cupPaths, fingerprint, loadCup, lock, publish, runGames, schedu
 import { cupPlayer, pool } from '../src/cup-player.js';
 import { buildShow } from '../src/show/build.js';
 import { IMAGE, prepareContainers } from '../src/container.js';
-import { MAX_COST_PER_GAME, costOf, liveProvider } from '../src/models.js';
+import { MAX_COST_PER_GAME, checkModels, costOf } from '../src/models.js';
 
 const trusted = process.argv.includes('--trusted');
 const [command, dir, ...rest] = process.argv.slice(2).filter(a => a !== '--trusted');
@@ -46,11 +46,11 @@ async function main() {
       const workers = Number(rest[0] ?? 2);
       if (!Number.isInteger(workers) || workers < 1) throw new Error('workers must be a whole number, 1 or more');
       if (cup.models) {
-        await liveProvider(); // fail now, not in game one, if a key is missing
         const spent = [...ledger.records.values()].reduce((s, r) => s + costOf(r.calls.flat()), 0), left = games.length - ledger.records.size;
         const most = spent + left * MAX_COST_PER_GAME;
         console.log(`Model calls: $${spent.toFixed(2)} spent, at most about $${most.toFixed(2)} by the end (limit $${cup.models.maxSpendUsd})`);
         if (most > cup.models.maxSpendUsd) throw new Error('That could go over maxSpendUsd. Raise it, or play fewer games.');
+        await checkModels({ spend: left * MAX_COST_PER_GAME }); // fail now, not in the middle of the cup
       }
       const crew = pool(dir, { container });
       const stop = () => { crew.close(); release(); process.exit(130); };

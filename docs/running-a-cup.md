@@ -93,9 +93,14 @@ The organizer calculates the maximum possible cost before it starts. If the cost
 
 ## Model calls
 
-Model calls need two credentials:
+All the model calls go through [OpenRouter](https://openrouter.ai). You need one key for all the companies.
 
-- **Claude:** `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
-- **Jev:** set `TYPESAFE_API_KEY`
+1. Make a key on OpenRouter. Give the key a spending limit.
+2. Set `OPENROUTER_API_KEY`.
+3. Add `models` to `cup.json`.
 
-The maximum cost of a game is about $0.40 for the two bots together. The results file keeps the answers. Thus a replay or an audit does not call the models again. If a model service fails, the organizer plays the game again. The failure does not count against a bot.
+Before a cup starts, the organizer makes sure that the key is good. It also makes sure that each model is available at the expected price.
+
+The maximum cost of a game is about $0.12 for the two bots together. The results file keeps the answers and the cost of each call. Thus a replay or an audit does not call the models again.
+
+If a model service fails, the organizer plays the game again. The failure does not count against a bot. If a filter or a model refuses the text from a bot, the bot loses that call.

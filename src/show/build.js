@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Dex } from '../dex.js';
 import { SPECIES } from '../pool.js';
+import { labelOf } from '../models.js';
 import { readLog } from './events.js';
 import { planShow } from './plan.js';
 
@@ -27,7 +28,7 @@ export async function buildShow({ cup, games, records, table, replay, featured, 
     rounds: rounds.map(r => r.map(g => {
       const p = played.get(g.id);
       return { sides: g.sides, full: g.full, winner: p.winner, turns: p.turns, capped: p.capped, picked: p.picked, left: p.left.map(x => Math.floor(x)), steps: g.full ? p.steps : [],
-        ...(p.calls && { calls: p.calls.map(c => c.map(({ kind, turn }) => ({ kind, turn }))) }) };
+        ...(p.calls && { calls: p.calls.map(c => c.map(x => ({ model: labelOf(x), turn: x.turn }))) }) };
     })),
     final: table.rows.map(r => ({ name: r.name, rank: r.rank, winRate: r.winRate })),
     playoff: table.playoff,

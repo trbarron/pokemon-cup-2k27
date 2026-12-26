@@ -10,7 +10,7 @@ import { gameSeed, loadCup, schedule } from './organizer.js';
 export async function cupPlayer(cup, { provider, container = false } = {}) {
   const bots = await Promise.all(cup.entries.map(e => loadBot(e.bot, { container })));
   return async (game, { tape, ...options } = {}) => {
-    if (cup.models && !tape) provider ??= await liveProvider();
+    if (cup.models && !tape) provider ??= liveProvider();
     const models = [0, 1].map(side => new ModelDesk(cup.models ? { provider, tape: tape?.[side] } : {}));
     const result = await playMatch({ models, seed: gameSeed(cup.seed, game.id), teams: game.sides.map(e => cup.entries[e].squad), bots: game.sides.map(e => bots[e]), ...options });
     return { result, record: { id: game.id, winner: result.winner < 0 ? null : result.winner, turns: result.turns, capped: result.capped, picked: result.picked,

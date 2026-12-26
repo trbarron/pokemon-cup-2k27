@@ -81,7 +81,7 @@ test('a cup with models needs headroom, records calls, and replays them for free
   writeFileSync(join(d, 'Asks.py'), 'import pokemoncup as cup\nclass Asks:\n    def move(player, g):\n        a = cup.ask_jev(str(g.turn), [str(x) for x in g.legal_actions])\n        return g.legal_actions[a[0]] if a else g.legal_actions[0]\n');
   const cup = loadCup(d); cup.entries[0].bot = join(d, 'Asks.py');
   let live = 0;
-  const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0] }; };
+  const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0], usd: 0.001 }; };
   const game = schedule(3, 2)[0], first = await (await cupPlayer(cup, { provider }))(game);
   assert.equal(first.record.calls[0].length, 5); assert.equal(live, 5);
   const again = await (await cupPlayer(cup, { provider }))(game, { tape: first.record.calls });

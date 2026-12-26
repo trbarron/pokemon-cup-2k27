@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Battle, Dex, Teams, Pokemon, PRNG, gen3 } from './dex.js';
 import { FORMAT, PICK } from './pool.js';
+import { History } from './history.js';
 
 const format = Dex.formats.get(FORMAT, true);
 export const SCOUT = JSON.parse(readFileSync(new URL('../data/scout.json', import.meta.url)));
@@ -207,7 +208,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
     format, formatid: format.id, seed: seedOf(rng),
     p1: { name: 'p1', team: Teams.pack(teams[0]) }, p2: { name: 'p2', team: Teams.pack(teams[1]) },
   });
-  const reveals = new Reveals();
+  const reveals = new Reveals(), history = new History();
   const rosters = battle.sides.map(rosterOf); // species lists shown at team preview
   let picked = null;
   const stats = SIDES.map(() => ({ decisions: 0, maxLegal: 0, invalid: 0, errors: 0, timeouts: 0, ms: 0, maxMs: 0 }));
@@ -217,7 +218,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
     needs: [0, 1].filter(k => !battle.ended && battle.sides[k].activeRequest && !battle.sides[k].activeRequest.wait), ...extra }));
   emit?.('start');
   while (!battle.ended && battle.turn <= maxTurns) {
-    reveals.update(battle);
+    reveals.update(battle); history.update(battle);
     const picks = await Promise.all([0, 1].map(async me => {
       const req = battle.sides[me].activeRequest;
       if (!req || req.wait || battle.sides[me].isChoiceDone()) return null;
@@ -229,7 +230,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
       try {
         if (view.legal.length > 1) {
           const rng = rngFor(view);
-          index = await bots[me].decide(view, { rng, sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
+          index = await bots[me].decide(view, { rng, history: () => history.for(me), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
         }
       } catch (err) {
         if (err?.fatal) throw err; // an outage, not the bot's fault: abandon the match

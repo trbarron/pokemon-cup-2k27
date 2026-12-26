@@ -18,7 +18,6 @@
     "trials": "node scripts/trials.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.25.0",
     "pokemon-showdown": "0.11.11"
   }
 }

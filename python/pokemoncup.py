@@ -22,7 +22,7 @@ import os as _os
 __all__ = [
     "USE_MOVE", "SWITCH", "PICK_TEAM", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
     "damage", "accuracy", "effectiveness", "speed", "best_damage", "likely_moves", "sandbox",
-    "ask_opus", "ask_sonnet", "ask_jev", "calls_left",
+    "ask_large", "ask_small", "ask_jev", "calls_left",
 ]
 
 USE_MOVE, SWITCH, PICK_TEAM = 0, 1, 2
@@ -102,6 +102,7 @@ class BattleState:
         self.active = next((p for p in self.team if p.is_active), None)
         self.foe_active = next((p for p in self.foe_team if p.is_active), None)
         self.legal_actions = d["actions"]
+        self.history = d.get("history", [])  # empty in simulated states
 
     def __repr__(self):
         return f"BattleState(turn {self.turn}, {self.active} v {self.foe_active})"
@@ -235,14 +236,16 @@ def best_damage(attacker, target, g):
 _ask_model = None  # set by worker.py
 
 
-def ask_opus(prompt, system=""):
-    """Asks Claude Opus. Returns its answer as text, or None if there isn't one. 1 call per game."""
-    return _ask_model("opus", prompt=prompt, system=system)
+def ask_large(prompt, system="", company="anthropic"):
+    """Asks a large model: Claude Sonnet ("anthropic"), GPT Sol ("openai") or Gemini Helium ("google").
+    Returns its answer as text, or None if there isn't one. 1 call per game."""
+    return _ask_model("large", prompt=prompt, system=system, company=company)
 
 
-def ask_sonnet(prompt, system=""):
-    """Asks Claude Sonnet. Returns its answer as text, or None if there isn't one. 3 calls per game."""
-    return _ask_model("sonnet", prompt=prompt, system=system)
+def ask_small(prompt, system="", company="anthropic"):
+    """Asks a small model: Claude Haiku ("anthropic"), GPT Luna ("openai") or Gemini Flash-Lite ("google").
+    Returns its answer as text, or None if there isn't one. 3 calls per game."""
+    return _ask_model("small", prompt=prompt, system=system, company=company)
 
 
 def ask_jev(prompt, options):
@@ -251,9 +254,9 @@ def ask_jev(prompt, options):
     return (answer["index"], answer["confidence"]) if answer else None
 
 
-def calls_left(model):
-    """How many calls to "opus", "sonnet" or "jev" remain in this game. 0 when models are off."""
-    return _call("calls_left", kind=model)
+def calls_left(size):
+    """How many "large", "small" or "jev" calls remain in this game. 0 when models are off."""
+    return _call("calls_left", kind=size)
 
 
 def sandbox(g):

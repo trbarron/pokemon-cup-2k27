@@ -8,3 +8,4 @@ cups/*/show.html
 verify/.tools/
 __pycache__/
 *.log
+.cup/

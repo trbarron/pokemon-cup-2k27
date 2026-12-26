@@ -103,6 +103,27 @@ class Sum:
   }
   assert.ok(checked > 5000);
 });
+test('the history is complete, and both sides see the same public events', async () => {
+  const path = file(`import json
+class Tells:
+    def move(player, g):
+        raise ValueError("history=" + json.dumps(g.history))
+`.replace('import json\n', '').replace('json.dumps(g.history)', 'repr(g.history)'));
+  const python = await pythonBot(path), workers = [await python.open(0), await python.open(1)], last = [null, null], js = [null, null];
+  const both = side => ({ name: 'both', async decide(v, ctx) {
+    last[side] = await workers[side].decide(v, ctx).then(() => '', err => /history=(.*)/.exec(err.message)[1]); js[side] = ctx.history(); return heuristic.decide(v, ctx); } });
+  const r = await playMatch({ seed: '8,6,7,5', teams: teams(), bots: [both(0), both(1)], keepLog: true });
+  workers.forEach(w => w.close());
+  const [a, b] = js, flip = { me: 'foe', foe: 'me' }, short = Math.min(a.length, b.length);
+  assert.deepEqual(a.slice(0, short), b.slice(0, short).map(e => ({ ...e, side: flip[e.side] ?? null })));
+  const asJson = s => JSON.parse(s.replace(/'/g, '"').replace(/None/g, 'null'));
+  for (const s of [0, 1]) assert.deepEqual(asJson(last[s]), js[s]);
+  // Every move in the public log up to the last decision is there, and HP is only ever a percentage.
+  const moves = r.log.filter(l => l.startsWith('|move|')).map(l => l.split('|')[3].toLowerCase().replace(/[^a-z0-9]/g, ''));
+  const seen = a.filter(e => e.event === 'move').map(e => e.move);
+  assert.ok(seen.length > 5); assert.deepEqual(seen, moves.slice(0, seen.length));
+  for (const e of a) if ('hp_pct' in e) assert.ok(e.hp_pct >= 0 && e.hp_pct <= 100);
+});
 test('look-ahead works and can be chained', async () => {
   const r = await play(bot(`if g.phase != "move": return g.legal_actions[0]
 box = cup.sandbox(g)

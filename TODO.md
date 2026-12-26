@@ -24,15 +24,15 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 ## Before we accept entries
 
 ### 2. Test the model calls with the real services
-- **Status:** open. This item needs a Claude credential and a TypeSafe key.
+- **Status:** open. This item needs an OpenRouter key from Tyler.
 - **Reason:** The tests use replacements for the services. We did not make a real call.
-- **Work:** Write a bot that uses all nine calls. Play about 10 games. Measure the cost, the time for each answer and the number of empty answers. An answer is empty when the thinking uses all the output tokens.
+- **Work:** Write a bot that uses all nine calls and all three companies. Play about 10 games. Measure the cost, the time for each answer and the number of empty answers. An answer is empty when the thinking uses all the output tokens.
 - **Files:** `src/models.js`, `RULES.md`
-- **Complete when:** The limits and the `effort` setting are correct, and `RULES.md` gives the measured cost.
+- **Complete when:** The limits and the `effort` setting are correct for each model, and `RULES.md` gives the measured cost.
 
 ### 4. Make the entry form
-- **Status:** in progress: Claude (with Tyler), 2026-12-26. The work is in [pull request 271](https://github.com/trbarron/tylerbarron-dot-com/pull/271) of the website.
-- **Work that remains:** Tyler runs the mail setup script and merges the pull request. Then send a test entry on the live site and make sure that the alert arrives.
+- **Status:** in progress: Claude (with Tyler), 2026-12-26. The form is live, but the page is not linked from the homepage.
+- **Work that remains:** Tyler runs `scripts/setup-pokemon-cup-mail.sh` in the website repository, and then we deploy the website again. Then send a test entry and make sure that the alert arrives.
 
 ## Improvements
 
@@ -66,3 +66,5 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - 2026-12-26: Item 6, strong sets and squads. We recommend no bans. Each strong squad that we tested has a counter
 - 2026-12-26: Item 3, final rules. The standings show who needs a playoff
 - 2026-12-26: Item 5, `npm run cup -- show`. One HTML file plays the full cup, with battles, standings and the winner
+- 2026-12-26: One large and three small model calls. Each call can use Anthropic, OpenAI or Google. One OpenRouter key is sufficient
+- 2026-12-26: `cup.py`, so that a person needs only Python to write a bot. `g.history` gives all the public events

@@ -15,27 +15,37 @@ class MyBot(PlayerInterface):
 
 ## Start
 
-You must have Node 22 or later and Python 3.12 or later.
+You need only Python 3.12 or later. On Windows, use WSL.
 
-1. Copy [`bots/StarterStan.py`](../bots/StarterStan.py) to a new file.
-2. Change the name of the class.
-3. Check the bot. The cup uses the same limits:
+1. Get the files:
 
    ```sh
-   npm run check-bot -- bots/MyBot.py
+   git clone https://github.com/trbarron/pokemon-cup-2k27
+   cd pokemon-cup-2k27
    ```
 
-4. Play against a house bot. This command shows the text that your bot prints:
+2. Copy [`bots/StarterStan.py`](../bots/StarterStan.py) to a new file.
+3. Change the name of the class.
+4. Check the bot. The cup uses the same limits:
 
    ```sh
-   npm run play -- bots/MyBot.py Kanto heuristic Johto 20
+   python3 cup.py check bots/MyBot.py
    ```
 
-5. Play with your own squad:
+5. Play against a house bot. This command shows the text that your bot prints:
 
    ```sh
-   npm run play -- bots/MyBot.py squads/example.txt search Power
+   python3 cup.py play bots/MyBot.py Kanto heuristic Johto 20
    ```
+
+6. Check your squad, then play with it:
+
+   ```sh
+   python3 cup.py squad squads/example.txt
+   python3 cup.py play bots/MyBot.py squads/example.txt search Power
+   ```
+
+The first command downloads the battle simulator into this folder. This takes about one minute.
 
 ## Decisions
 
@@ -64,6 +74,7 @@ If there is only one legal choice, the engine does not call your bot.
 | `g.active`, `g.foe_active` | The two Pokémon in the battle, or `None` |
 | `g.team` | Your Pokémon |
 | `g.foe_team` | The six opposing species |
+| `g.history` | All the public events of the game, from the first to the last |
 
 Each Pokémon has these fields:
 
@@ -78,6 +89,32 @@ Each Pokémon has these fields:
 | `just_switched_in`, `protected_last_turn` | `True` or `False` |
 | `hp`, `max_hp`, `stats`, `pp` | Only for your Pokémon |
 | `brought` | `True`: the Pokémon is a pick. `False`: it is not a pick. `None`: not known |
+
+### History
+
+`g.history` is a list of dictionaries. A bot that uses it does not have to keep notes.
+
+```python
+foe_moves = [e["move"] for e in g.history if e["side"] == "foe" and e["event"] == "move"]
+```
+
+Each event has `turn`, `side` and `event`. `side` is `"me"`, `"foe"` or `None`. Most events also have `pokemon`.
+
+| `event` | Other fields |
+|---|---|
+| `switch` | `hp_pct` |
+| `move` | `move` |
+| `damage`, `heal` | `hp_pct` after the event, `change`, `cause` |
+| `status`, `cured` | `status` |
+| `boost` | `stat`, `amount` |
+| `could_not_move` | `cause` |
+| `ability` | `ability` |
+| `item`, `item_lost` | `item` |
+| `hazard`, `hazard_cleared` | `hazard` |
+| `weather` | `weather` |
+| `faint`, `missed`, `critical_hit`, `super_effective`, `resisted`, `immune`, `failed` | None |
+
+The events that follow a `move` are the results of that move. HP is always a percentage. The history of a simulated state is empty.
 
 ## Tools
 
@@ -123,16 +160,16 @@ class MyBot(PlayerInterface):
 
 You can also write `def move(self, player, g)` and put the data on `self`.
 
-The notes do not stay for the next game. If your bot ignores the time limit, the engine starts it again and the notes are lost.
+If you need only the events of the game, use `g.history`. The notes do not stay for the next game. If your bot ignores the time limit, the engine starts it again and the notes are lost.
 
 ## Model calls
 
 | Call | Calls in each game | Result |
 |---|---|---|
-| `cup.ask_opus(prompt, system="")` | 1 | Text, or `None` |
-| `cup.ask_sonnet(prompt, system="")` | 3 | Text, or `None` |
+| `cup.ask_large(prompt, system="", company="anthropic")` | 1 | Text, or `None` |
+| `cup.ask_small(prompt, system="", company="anthropic")` | 3 | Text, or `None` |
 | `cup.ask_jev(prompt, options)` | 5 | `(index, confidence)`, or `None` |
-| `cup.calls_left("opus")` | No limit | The number of calls that remain |
+| `cup.calls_left("large")` | No limit | The number of calls that remain |
 
 ```python
 options = [str(a) for a in g.legal_actions]
@@ -141,9 +178,21 @@ if answer:
     return g.legal_actions[answer[0]]
 ```
 
+You can select a different company for each call:
+
+| `company` | Large | Small |
+|---|---|---|
+| `"anthropic"` | Claude Sonnet | Claude Haiku |
+| `"openai"` | GPT Sol | GPT Luna |
+| `"google"` | Gemini Helium | Gemini Flash-Lite |
+
+```python
+plan = cup.ask_large("My team is ... What is the best plan?", company="google")
+```
+
 The model sees only the text that you send. The time for an answer does not count against your time limit.
 
-Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off in `npm run play` and `npm run check-bot`.
+Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off when you use `cup.py`.
 
 [The rules](../RULES.md) give the size limits.
 
