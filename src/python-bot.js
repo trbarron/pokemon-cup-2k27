@@ -9,8 +9,8 @@ import { containerCommand } from './container.js';
 
 const WORKER = fileURLToPath(new URL('../python/worker.py', import.meta.url));
 const PYTHON = process.env.CUP_PYTHON ?? 'python3';
-export const MOVE_LIMIT_S = 5;
-const GRACE_MS = 2000; // a bot that ignores its timer is killed this long after the limit
+export const CLOCK_S = 25; // for a whole game, like a chess clock
+const GRACE_MS = 2000; // a bot that ignores its clock is killed this long after it runs out
 const MAX_LINE = 1 << 20;
 
 /** The int-list form of each legal choice, in the same order as view.legal. */
@@ -103,7 +103,7 @@ class Worker {
     if (q.op === 'model') this.resume();
     if (!this.dead) this.send(answer);
   }
-  arm(w) { w.since = performance.now(); w.timer = setTimeout(() => this.fail(Object.assign(new Error('bot ignored its time limit and was stopped'), { timeout: true })), w.left); }
+  arm(w) { w.since = performance.now(); w.timer = setTimeout(() => this.fail(Object.assign(new Error('out of time, and the bot had to be stopped'), { timeout: true })), w.left); }
   pause() { const w = this.waiting; if (w) { clearTimeout(w.timer); w.left = Math.max(1, w.left - (performance.now() - w.since)); } }
   resume() { if (this.waiting) this.arm(this.waiting); }
   /** Waits for the next message that isn't a question. */
@@ -117,7 +117,7 @@ class Worker {
     this.dead ??= err;
     this.child.kill('SIGKILL');
     const w = this.waiting; this.waiting = null;
-    if (w) { clearTimeout(w.timer); w.bad(err); }
+    if (w) { clearTimeout(w.timer); this.unused = Math.max(0, w.left - (performance.now() - w.since) - GRACE_MS) / 1000; w.bad(err); }
   }
   async ready() {
     const first = await this.next(5000 + GRACE_MS + 13_000); // starting a container can be slow on a busy computer
@@ -133,30 +133,41 @@ export async function checkPythonBot(path, { container = false } = {}) {
 }
 
 /** Wraps a bot file for playMatch. `output: 'inherit'` shows the bot's print() output. Use `container` for code you don't trust. */
-export async function pythonBot(path, { limit = MOVE_LIMIT_S, output = 'ignore', container = false } = {}) {
+export async function pythonBot(path, { clock = CLOCK_S, output = 'ignore', container = false } = {}) {
   const name = await checkPythonBot(path, { container });
   return {
     name, path: basename(path),
-    /** Starts a fresh process, so nothing carries over from one match to the next. */
-    async open(player, models = new ModelDesk()) {
-      let worker = new Worker(path, { limit, output, container }), turn = 0;
+    /**
+     * Starts a fresh process, so nothing carries over from one match to the next. In a replay, pass { outAt } from the
+     * recorded game: the clock then runs out at the same decision, however fast this computer is.
+     */
+    async open(player, models = new ModelDesk(), replay = null) {
+      const total = replay ? clock * 10 : clock;
+      let worker = new Worker(path, { limit: total, output, container }), turn = 0, left = total, outAt = null;
+      const late = () => { outAt ??= turn; return Object.assign(new Error('out of time'), { timeout: true }); };
       await worker.ready();
       return {
         name,
         async decide(view, { rng, sandbox, history }) {
-          if (worker.dead) { worker = new Worker(path, { limit, output, container }); await worker.ready(); }
+          const id = ++turn;
+          if (left <= 0 || (replay?.outAt && turn >= replay.outAt)) throw late();
+          if (worker.dead) { worker = new Worker(path, { limit: left, output, container }); await worker.ready(); }
           worker.desk = new Desk(view, sandbox);
           worker.models = models;
           models.turn = view.turn; // for the show
           const { legal, ...rest } = view;
-          const id = ++turn;
           worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions: actionsOf(view), history: history?.() ?? [] } });
-          const result = await worker.next(limit * 1000 + GRACE_MS);
-          if (result.error) throw Object.assign(new Error(result.error), { timeout: result.timeout });
+          const result = await worker.next(left * 1000 + GRACE_MS).catch(err => { left = err.timeout ? 0 : worker.unused ?? 0; throw err.timeout ? late() : err; });
+          left = result.clock;
+          if (result.timeout) throw late();
+          if (result.error) throw new Error(result.error);
           const index = pick(view, result.action);
           if (index === null) throw new Error(`${JSON.stringify(result.action)} is not in g.legal_actions`);
           return index;
         },
+        clockUsed: () => total - left,
+        /** The decision where the clock ran out, counting from 1, or null. */
+        outAt: () => outAt,
         close() { worker.fail(new Error('match over')); },
       };
     },

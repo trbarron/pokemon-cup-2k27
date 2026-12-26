@@ -1,7 +1,7 @@
 // npm run check-bot -- bots/StarterStan.py [squad]     checks a bot the way the Cup will
 import { existsSync, readFileSync } from 'node:fs';
 import { playMatch } from '../src/engine.js';
-import { pythonBot, MOVE_LIMIT_S } from '../src/python-bot.js';
+import { pythonBot, CLOCK_S } from '../src/python-bot.js';
 import { loadBot } from '../src/bots.js';
 import { TEAMS, team, parseSquad, checkTeam } from '../src/sets.js';
 
@@ -26,4 +26,4 @@ const again = await run(0);
 const clean = g => g.log.filter(l => !l.startsWith('|t:|')).join('\n');
 if (clean(again) !== clean(games[0])) fail('the same match played out differently the second time. Avoid anything that varies between runs.');
 console.log('ok    replays identically');
-console.log(`ok    slowest decision ${(Math.max(...mine.map(s => s.maxMs)) / 1000).toFixed(2)}s of ${MOVE_LIMIT_S}s`);
+console.log(`ok    used ${Math.max(...mine.map(s => s.clockUsed)).toFixed(1)} of ${CLOCK_S} seconds in its slowest game`);

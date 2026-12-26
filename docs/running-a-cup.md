@@ -49,6 +49,16 @@ Use the same option each time for one cup. The organizer does not mix the two ty
 | `npm run cup -- standings cups/example` | Shows the current standings |
 | `npm run cup -- replay cups/example 0-1-0` | Replays one game and saves the Showdown log |
 
+## Playoff
+
+If entries are equal in first place, the games between them decide the winner. If they are still equal, the organizer tells you to play a playoff:
+
+```sh
+npm run cup -- playoff cups/example 3
+```
+
+This makes a `playoff` folder in the cup folder and plays 10 games for each pairing of the equal entries. The `playoff` folder is a usual cup folder. Thus you can also audit it and show it. If the playoff is also a tie, give the command for the `playoff` folder.
+
 ## Show the cup
 
 This command makes one HTML file that plays the full cup:

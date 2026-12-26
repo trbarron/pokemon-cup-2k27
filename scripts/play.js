@@ -1,19 +1,10 @@
 // npm run play -- <botA> <squadA> <botB> <squadB> [pairs]     a bot is a house bot or a .py file; a squad is a starter team or a squad file
 // Each pair is two games on the same seed. Bots swap squads for the second game.
-import { existsSync, readFileSync } from 'node:fs';
 import { playMatch } from '../src/engine.js';
-import { loadBot } from '../src/bots.js';
-import { TEAMS, team, parseSquad, checkTeam } from '../src/sets.js';
+import { loadBot, loadSquad } from '../src/bots.js';
 
 const [a, sa, b, sb, pairs = 10] = process.argv.slice(2);
-const load = s => {
-  if (!TEAMS[s] && !existsSync(s)) throw new Error(`No starter team or file called ${s}. Starter teams: ${Object.keys(TEAMS).join(', ')}`);
-  const squad = TEAMS[s] ? team(TEAMS[s]) : parseSquad(readFileSync(s, 'utf8'));
-  const problems = checkTeam(squad);
-  if (problems) throw new Error(`${s} is not legal:\n${problems.join('\n')}`);
-  return squad;
-};
-const squads = [load(sa), load(sb)];
+const squads = [loadSquad(sa), loadSquad(sb)];
 const bots = await Promise.all([a, b].map(x => loadBot(x, { output: 'inherit' })));
 const wins = { own: 0, swapped: 0 };
 for (let i = 0; i < pairs; i++) for (const flip of [0, 1]) {

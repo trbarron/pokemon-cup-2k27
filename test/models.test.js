@@ -33,11 +33,11 @@ test('with models off, every call returns None', async () => {
   const r = await play(await bot('Off', 'assert cup.ask_large("a") is None and cup.ask_jev("a", ["x", "y"]) is None and cup.calls_left("large") == 0\nreturn g.legal_actions[0]'));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
-test('waiting for a model does not use the time limit, but thinking does', async () => {
-  const waits = await play(await bot('Waits', 'if g.phase == "teampreview": Waits.notes.append(cup.ask_large("a"))\nassert Waits.notes == ["large:a"]\nreturn g.legal_actions[0]', { limit: 0.3 }), new ModelDesk({ provider: fake(3000) }));
+test('waiting for a model does not use the clock, but thinking does', async () => {
+  const waits = await play(await bot('Waits', 'if g.phase == "teampreview": Waits.notes.append(cup.ask_large("a"))\nassert Waits.notes == ["large:a"]\nreturn g.legal_actions[0]', { clock: 1 }), new ModelDesk({ provider: fake(3000) }));
   assert.deepEqual([waits.stats[0].errors, waits.stats[0].timeouts], [0, 0], waits.stats[0].lastError);
-  const thinks = await play(await bot('Thinks', 'if g.phase == "teampreview":\n    cup.ask_large("a")\n    while True: pass\nreturn g.legal_actions[0]', { limit: 0.3 }), new ModelDesk({ provider: fake() }));
-  assert.equal(thinks.stats[0].timeouts, 1);
+  const thinks = await play(await bot('Thinks', 'if g.phase == "teampreview":\n    cup.ask_large("a")\n    while True: pass\nreturn g.legal_actions[0]', { clock: 1 }), new ModelDesk({ provider: fake() }));
+  assert.equal(thinks.stats[0].timeouts, thinks.stats[0].errors); assert.ok(thinks.stats[0].timeouts > 1);
 });
 test('saved answers replay the match exactly, with no new calls', async () => {
   const b = await bot('Replays', 'pick = cup.ask_jev(str(g.turn), [str(a) for a in g.legal_actions]) if len(g.legal_actions) > 1 else None\nreturn g.legal_actions[pick[0]] if pick else g.legal_actions[0]');

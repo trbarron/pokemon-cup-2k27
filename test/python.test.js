@@ -7,7 +7,7 @@ import { playMatch } from '../src/engine.js';
 import { pythonBot, checkPythonBot } from '../src/python-bot.js';
 import { damage, speedOf, accuracy } from '../src/calc.js';
 import { bestHit } from '../bots/heuristic.js';
-import { PRNG } from '../src/dex.js';
+import { PRNG, gen3 } from '../src/dex.js';
 import { SPECIES } from '../src/pool.js';
 import { TEAMS, team } from '../src/sets.js';
 import heuristic from '../bots/heuristic.js';
@@ -37,7 +37,7 @@ test('opposing EVs and natures never leak, and the real Speed is inside the rang
 class Reads:
     def move(self, g):
         if g.phase != "move": return [2, 0, 1, 2, 3]
-        raise ValueError("saw=" + repr([(m.species, cup.speed(m), cup.speed_range(m), cup.best_damage(m, g.active), cup.damage(g.active, m, "bodyslam")) for m in g.foe_team] + [cup.speed_range(g.active) == (cup.speed(g.active),) * 2]))
+        raise ValueError("saw=" + repr([(m.species, cup.speed(m), cup.best_damage(m, g.active), cup.damage(g.active, m, "bodyslam")) for m in g.foe_team] + [cup.outspeeds(g.active, g.foe_active) in (True, False, None)]))
 `);
   const saw = [];
   for (const { evs, nature, iv } of builds) {
@@ -48,7 +48,7 @@ class Reads:
     const reader = { name: 'reads', async decide(v, ctx) { return w.decide(v, ctx).catch(err => { said ??= /saw=(.*)/.exec(err.message)[1]; return 0; }); } };
     await playMatch({ seed: '7,3,7,3', maxTurns: 1, teams: [team(TEAMS.Kanto), foe], bots: [reader, watch] }); w.close();
     assert.match(said, /True\]$/); saw.push(said);
-    const ranges = [...said.matchAll(/\('([^']+)', [\d.]+, \(([\d.]+), ([\d.]+)\)/g)];
+    const ranges = [...said.matchAll(/\('([^']+)', \(([\d.]+), ([\d.]+)\)/g)];
     assert.equal(ranges.length, 6);
     for (const [, name, low, high] of ranges) assert.ok(low <= real[name] && real[name] <= high, `${name}: ${real[name]} is not in ${low} to ${high}`);
   }
@@ -96,7 +96,7 @@ test('Python sees the same facts and damage numbers as the engine', async () => 
     Probe.done = True
     a, f = g.active, g.foe_active
     raise ValueError("|".join(str(x) for x in [a.species, a.hp, f.species, f.hp, f.item, f.moves, len(g.foe_team), sum(p.brought is None for p in g.foe_team),
-        round(cup.damage(a, f, a.moves[0]), 9), round(cup.speed(f), 6), cup.effectiveness("Water", f), cup.MOVES[a.moves[0]].power]))
+        round(cup.damage(a, f, a.moves[0]), 9), cup.speed(a), cup.effectiveness("Water", f), cup.MOVES[a.moves[0]].power]))
 return g.legal_actions[0]`;
   const path = file(`import pokemoncup as cup\nclass Probe:\n    done = False\n    def move(player, g):\n${body.split('\n').map(l => `        ${l}`).join('\n')}\n`);
   await playMatch({ seed: '1,2,3,4', teams: teams(), bots: [peek, first] });
@@ -105,7 +105,7 @@ return g.legal_actions[0]`;
   const a = view.mine.find(p => p.active), f = view.foe.find(p => p.active);
   assert.deepEqual(got.slice(0, 8), [a.species, String(a.hp), f.species, 'None', 'None', '[]', '6', '5']);
   assert.ok(Math.abs(Number(got[8]) - damage(a, f, a.moves[0].id, view)) < 1e-6);
-  assert.ok(Math.abs(Number(got[9]) - speedOf(f, view)) < 1e-6);
+  assert.ok(Math.abs(Number(got[9]) - speedOf(a, view)) < 1e-6);
 });
 test('the Python estimates match the engine exactly, for every pairing in real battles', async () => {
   const rng = new PRNG('5,5,5,5');
@@ -114,9 +114,10 @@ test('the Python estimates match the engine exactly, for every pairing in real b
     const pick = () => { const a = SPECIES.slice(); rng.shuffle(a); return team(a.slice(0, 6)); };
     const squads = [pick(), pick()], sums = [];
     // The JS side plays Hank's moves and totals every estimate; the Python side does the same and must agree.
+    const range = (f, v) => { const b = gen3.species.get(f.species).baseStats.spe; return (Math.floor((2 * b + 5) * 0.9) + Math.floor((2 * b + 99) * 1.1)) * speedOf(f, v) / (2 * b + 57); };
     const total = v => { let s = 0; for (const a of v.mine) for (const f of v.foe) {
       for (const m of a.moves) { s += damage(a, f, m.id, v) * accuracy(m.id, v); checked++; }
-      s += bestHit(a, f, v) + 2 * bestHit(f, a, v) + (speedOf(a, v) - speedOf(f, v)) / 1000; } return s; };
+      s += bestHit(a, f, v) + 2 * bestHit(f, a, v) + (speedOf(a, v) - range(f, v)) / 1000; } return s; };
     const python = await pythonBot(file(`import pokemoncup as cup
 class Sum:
     def move(player, g):
@@ -125,7 +126,7 @@ class Sum:
             for f in g.foe_team:
                 for m in a.moves:
                     s += cup.damage(a, f, m) * cup.accuracy(m)
-                s += cup.best_damage(a, f) + 2 * cup.best_damage(f, a) + (cup.speed(a) - cup.speed(f)) / 1000
+                s += cup.best_damage(a, f) + 2 * cup.best_damage(f, a) + (cup.speed(a) - sum(cup.speed(f))) / 1000
         raise ValueError("total=" + repr(s))
 `));
     const worker = await python.open(0);
@@ -175,15 +176,26 @@ assert box.step([0, 9], foe) is None
 return max(g.legal_actions, key=worth)`));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
-test('a slow bot times out, is counted, and the match goes on', async () => {
-  const slow = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True: pass\nreturn g.legal_actions[0]'), { options: { limit: 0.3 } });
-  assert.equal(slow.stats[0].timeouts, 1); assert.equal(slow.stats[0].errors, 1);
-  const stubborn = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True:\n        try:\n            while True: pass\n        except: pass\nreturn g.legal_actions[0]'), { options: { limit: 0.3 } });
-  assert.equal(stubborn.stats[0].timeouts, 1); assert.ok(stubborn.stats[0].decisions > 2);
+test('a replay runs out of time at the same decision, whatever the speed of the computer', async () => {
+  const path = bot('x = 0\nwhile x < 1_000_000: x += 1\nreturn g.legal_actions[-1]'), match = { seed: '1,2,3,4', teams: teams(), keepLog: true };
+  const live = await playMatch({ ...match, bots: [await pythonBot(path, { clock: 0.45 }), first] }), { outAt } = live.stats[0];
+  assert.ok(outAt >= 1);
+  for (const clock of [0.45, 25]) {
+    const again = await playMatch({ ...match, bots: [await pythonBot(path, { clock }), first], replays: [{ outAt }] });
+    assert.deepEqual(clean(again), clean(live)); assert.equal(again.stats[0].outAt, outAt); assert.equal(again.stats[0].timeouts, live.stats[0].timeouts);
+  }
+  const free = await playMatch({ ...match, bots: [await pythonBot(path, { clock: 2 }), first], replays: [{ outAt: null }] });
+  assert.equal(free.stats[0].timeouts, 0, 'a game that finished in time also does so on a slower computer');
 });
-test('timing out in the middle of a question does not corrupt later turns', async () => {
-  const r = await play(bot('if g.turn == 1 and g.phase == "move":\n    while True: cup.sandbox()\ncup.best_damage(g.team[0], g.foe_team[0])\nreturn g.legal_actions[-1]', 'import random'), { options: { limit: 0.3 } });
-  assert.equal(r.stats[0].errors, 1, r.stats[0].lastError); assert.ok(r.stats[0].decisions > 3);
+test('the clock covers the whole game, and an empty clock means fallback choices, not a stopped match', async () => {
+  // About 0.1 s for each decision, so 0.45 s lasts for the first few only.
+  const steady = await play(bot('x = 0\nwhile x < 1_000_000: x += 1\nreturn g.legal_actions[0]'), { options: { clock: 0.45 } }), s = steady.stats[0];
+  assert.ok(s.timeouts >= 1 && s.timeouts < s.decisions, JSON.stringify(s)); assert.equal(s.errors, s.timeouts); assert.ok(Math.abs(s.clockUsed - 0.45) < 0.01);
+  for (const loop of ['while True: pass', 'while True:\n        try:\n            while True: pass\n        except: pass']) {
+    const t = performance.now(), r = await play(bot(`if g.turn == 1 and g.phase == "move":\n    ${loop}\nreturn g.legal_actions[0]`), { options: { clock: 0.5 } });
+    assert.ok(r.stats[0].timeouts >= 1); assert.equal(r.stats[0].errors, r.stats[0].timeouts); assert.ok(r.stats[0].decisions > 2);
+    assert.ok(performance.now() - t < 6000, 'the clock is spent once, not on every turn');
+  }
 });
 test('the back three can be picked in any order', async () => {
   const r = await play(bot('return [2, 4, 5, 0, 2] if g.phase == "teampreview" else g.legal_actions[0]'));

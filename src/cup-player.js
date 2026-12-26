@@ -6,15 +6,15 @@ import { loadBot } from './bots.js';
 import { ModelDesk, liveProvider } from './models.js';
 import { gameSeed, loadCup, schedule } from './organizer.js';
 
-/** Returns play(game, options), which resolves to { record, result }. Pass `tape`, a record's calls, to replay a game's model answers. */
+/** Returns play(game, options), which resolves to { record, result }. Pass `recorded`, a finished game's record, to replay it with the same model answers and the same clock. */
 export async function cupPlayer(cup, { provider, container = false } = {}) {
   const bots = await Promise.all(cup.entries.map(e => loadBot(e.bot, { container })));
-  return async (game, { tape, ...options } = {}) => {
-    if (cup.models && !tape) provider ??= liveProvider();
-    const models = [0, 1].map(side => new ModelDesk(cup.models ? { provider, tape: tape?.[side] } : {}));
-    const result = await playMatch({ models, seed: gameSeed(cup.seed, game.id), teams: game.sides.map(e => cup.entries[e].squad), bots: game.sides.map(e => bots[e]), ...options });
+  return async (game, { recorded, ...options } = {}) => {
+    if (cup.models && !recorded) provider ??= liveProvider();
+    const models = [0, 1].map(side => new ModelDesk(cup.models ? { provider, tape: recorded?.calls[side] } : {}));
+    const result = await playMatch({ models, replays: recorded?.outAt.map(outAt => ({ outAt })), seed: gameSeed(cup.seed, game.id), teams: game.sides.map(e => cup.entries[e].squad), bots: game.sides.map(e => bots[e]), ...options });
     return { result, record: { id: game.id, winner: result.winner < 0 ? null : result.winner, turns: result.turns, capped: result.capped, picked: result.picked,
-      bad: result.stats.map(s => s.errors + s.invalid), timeouts: result.stats.map(s => s.timeouts), slowestMs: result.stats.map(s => Math.round(s.maxMs)), ...(cup.models && { calls: models.map(m => m.log) }) } };
+      bad: result.stats.map(s => s.errors + s.invalid), timeouts: result.stats.map(s => s.timeouts), clockUsed: result.stats.map(s => Number(s.clockUsed.toFixed(2))), outAt: result.stats.map(s => s.outAt), ...(cup.models && { calls: models.map(m => m.log) }) } };
   };
 }
 

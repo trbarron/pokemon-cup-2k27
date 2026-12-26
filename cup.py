@@ -5,6 +5,8 @@
   python3 cup.py squad squads/mine.txt                check a squad
   python3 cup.py play <bot> <squad> <bot> <squad> [games]
                                                       play two bots; each game is played twice, with squads swapped
+  python3 cup.py watch <bot> <squad> <bot> <squad> [games]
+                                                      play a few games and make watch.html, to see them in a browser
 
 A bot is a .py file or a house bot: random, maxdamage, heuristic or search.
 A squad is a text file or a starter squad: Kanto, Johto, Power or Control.
@@ -22,7 +24,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 LOCAL = ROOT / ".cup"
 NODE_PACKAGE = "nodejs-wheel-binaries==24.19.0"
-SCRIPTS = {"check": "check-bot.js", "squad": "check-squad.js", "play": "play.js"}
+SCRIPTS = {"check": "check-bot.js", "squad": "check-squad.js", "play": "play.js", "watch": "watch.js"}
 
 
 def works(node):

@@ -62,10 +62,11 @@ test('a bot plays the same match in a container and outside it', options, async 
 test('a bot that eats memory loses its own choices, not the match', options, async () => {
   const r = await play(file('Greedy', 'class Greedy:\n    def move(player, g):\n        if g.turn == 2:\n            x = [0] * 10\n            while True: x = x + x\n        return g.legal_actions[0]\n'));
   assert.ok(r.stats[0].errors >= 1); assert.ok(r.stats[0].decisions > r.stats[0].errors + 1, JSON.stringify(r.stats[0]));
+  assert.ok(r.stats[0].clockUsed > 0.2 && r.stats[0].clockUsed < 25, `the crash used ${r.stats[0].clockUsed} s of the clock`);
 });
 test('no containers are left behind, even by a stuck bot', options, async () => {
-  const r = await play(file('Stuck', 'class Stuck:\n    def move(player, g):\n        while g.turn == 1:\n            try:\n                while True: pass\n            except: pass\n        return g.legal_actions[0]\n'), { limit: 0.3 });
-  assert.equal(r.stats[0].timeouts, 1);
+  const r = await play(file('Stuck', 'class Stuck:\n    def move(player, g):\n        while g.turn == 1:\n            try:\n                while True: pass\n            except: pass\n        return g.legal_actions[0]\n'), { clock: 0.5 });
+  assert.ok(r.stats[0].timeouts >= 1); assert.equal(r.stats[0].timeouts, r.stats[0].errors);
   for (let i = 0; i < 40 && running(); i++) await new Promise(ok => setTimeout(ok, 250));
   assert.equal(running(), 0);
 });

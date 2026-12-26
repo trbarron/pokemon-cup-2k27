@@ -9,3 +9,4 @@ verify/.tools/
 __pycache__/
 *.log
 .cup/
+watch.html

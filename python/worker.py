@@ -1,11 +1,11 @@
 """
 worker.py: runs one bot for one match, speaking JSON lines with the engine.
 
-    python3 worker.py bot.py <limit seconds>     play a match (started by src/python-bot.js)
+    python3 worker.py bot.py <clock seconds>     play a match (started by src/python-bot.js)
     python3 worker.py bot.py --check             validate and load only
 
 Engine to worker: {"move": id, "player": 0, "seed": n, "state": {...}}, or an answer {"re": n, "ok": ...}
-Worker to engine: {"ready": class}, {"done": id, "action" | "error" | "timeout"}, or a question {"ask": n, "op": ...}
+Worker to engine: {"ready": class}, {"done": id, "clock", "action" | "error" | "timeout"}, or a question {"ask": n, "op": ...}
 """
 
 import json
@@ -103,7 +103,7 @@ def main():
     random.seed(0)
     try:
         name, cls = load(path)
-        bot = TimedBot(cls, 5.0 if option == "--check" else float(option))
+        bot = TimedBot(cls, 25.0 if option == "--check" else float(option))
     except (BotValidationError, OSError, UnicodeDecodeError, TypeError, ValueError) as e:
         channel.send({"invalid": str(e)})
         return
@@ -123,6 +123,7 @@ def main():
         except RuntimeError as e:
             reply["error"], reply["timeout"] = str(e), bot.timeouts > before
         sys.stdout.flush()
+        reply["clock"] = bot.clock
         channel.send(reply)
 
 

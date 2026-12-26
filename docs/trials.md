@@ -2,13 +2,15 @@
 
 **Date:** 2026-12-26. **Setup:** Gen 3 single battles, 64 species, item clause, model calls off, Pokémon Showdown 0.11.11.
 
-**Conclusion:** The format is good. A better bot wins more frequently. The matchup between two squads also has a large effect, so a cup needs many games and many different squads.
+**Decisions:**
+
+- The cup uses single battles. Each bot brings six Pokémon and picks four.
+- Each pairing plays 10 games.
+- There are no bans.
 
 ## Bots
 
-In these trials, the two bots play each game two times and exchange squads. This method measures only the bots. In a cup, the bots do not exchange squads.
-
-The margin is the 95% interval for independent games.
+The two bots play each game two times and exchange squads. The margin is the 95% interval.
 
 | First bot | Second bot | Squads | Games | First bot won |
 |---|---|---|---|---|
@@ -21,24 +23,18 @@ The margin is the 95% interval for independent games.
 | Search Sage | Heuristic Hank | Starter | 128 | 56% ± 9 |
 | Search Sage | Heuristic Hank | Random | 600 | 59% ± 4 |
 
-Search Sage beats Heuristic Hank on random squads by more than double the margin of error. It swept 91 pairings and lost 38.
-
 ## Picks
 
-Heuristic Hank and Max Damage Max played 2,400 games with each format. The squads were random.
+Heuristic Hank played 2,400 games against Max Damage Max with each format. The squads were random.
 
 | Format | Better bot won | Usual effect of the squad matchup |
 |---|---|---|
 | Bring six, pick four | 72% | 21 points |
 | Four Pokémon, no picks | 62% | 28 points |
 
-Thus the format with picks gives a better measurement of the bot. Max Damage Max picks at random, and this causes part of the difference.
-
-A different trial measured only the picks. Heuristic Hank played against a copy that picked at random. The bot with good picks won 62% of 1,600 games. That trial used an earlier pool.
-
 ## Species
 
-Two bots each played 4,000 games against a copy of themselves. The squads were random. Each species was in about 750 squads for each bot. The table shows the average for the two bots.
+Two bots each played 4,000 games against a copy of themselves with random squads. The table shows the average.
 
 | Strongest | Win rate | Weakest | Win rate |
 |---|---|---|---|
@@ -50,11 +46,10 @@ Two bots each played 4,000 games against a copy of themselves. The squads were r
 
 - 49 of the 64 species have a win rate from 45% to 55%.
 - The starters are Charizard at 56%, Blastoise at 56% and Venusaur at 48%.
-- The two newest species are Metang at 46% and Qwilfish at 45%.
 
 ## Starter squads
 
-These win rates are from Heuristic Hank against Max Damage Max. They do not include games between two equal squads.
+Heuristic Hank played against Max Damage Max.
 
 | Squad | Win rate |
 |---|---|
@@ -65,7 +60,7 @@ These win rates are from Heuristic Hank against Max Damage Max. They do not incl
 
 ## Strong sets
 
-We tested sets that looked too strong. Heuristic Hank played each set in 1,200 games. It also played the default set with the same partners and seeds.
+Heuristic Hank played each set in 1,200 games. It also played the default set with the same partners and seeds.
 
 | Set | Win rate | Default set |
 |---|---|---|
@@ -77,7 +72,7 @@ We tested sets that looked too strong. Heuristic Hank played each set in 1,200 g
 | Kangaskhan, Fake Out with Silk Scarf | 58% | 64% |
 | Kangaskhan, Rest with Leftovers | 60% | 66% |
 
-None of these sets is better than the default set. A better bot can possibly use them better than Heuristic Hank.
+None of these sets is better than the default set.
 
 ## Strong squads
 
@@ -90,22 +85,7 @@ A script changed one species at a time and kept each change that won more games.
 | C: Quagsire, Dewgong, Lanturn, Meditite, Omastar, Kangaskhan | 83% |
 | D: Hypno, Mr. Mime, Blastoise, Minun, Charizard, Primeape | 75% |
 
-- A good squad has a large advantage against a random squad.
-- No squad is the best against all the others. B wins 59% against A, A wins 55% against C, and C wins 64% against B. Each result is from 150 games.
-- The script also looked for a counter to A, B and C. It found one for each. The counters won from 77% to 91% of 600 games.
-
-**Recommendation:** Do not ban a species. Examine Kangaskhan again when real entries arrive. It has the highest win rate, and two of the four strong squads use it.
-
-## Limits of these results
-
-- Each species has only one default set. The results measure the set and the species together.
-- The bots use simple methods. A species that needs careful play can be stronger than its result.
-- There were no illegal choices and no bot errors.
-- A maximum of 1% of the games in each trial stopped at the turn limit.
-
-## First prototype
-
-The first prototype used double battles with six Pokémon on each side. Heuristic Hank won 57% of the games against Max Damage Max with starter squads. With random squads, it won 64%. The code and the results are in `archive/doubles-prototype.tar.gz`.
+No squad is the best against all the others. B wins 59% against A, A wins 55% against C, and C wins 64% against B. Each of A, B and C also has a counter that wins from 77% to 91% of the games.
 
 ## Scripts
 

@@ -10,7 +10,7 @@ import { cupPlayer } from '../src/cup-player.js';
 const entry = (name, bot = 'random', squad = 'Kanto') => ({ name, bot, squad });
 const cupDir = (settings = {}) => { const d = mkdtempSync(join(tmpdir(), 'cup-')); writeFileSync(join(d, 'cup.json'), JSON.stringify({ name: 'Test', seed: 's', gamesPerPairing: 2, entries: [entry('Ann1'), entry('Bob1', 'maxdamage'), entry('Cat1', resolve('bots/StarterStan.py'), 'Power')], ...settings })); return d; };
 const cli = (...args) => { const child = spawn('node', ['scripts/cup.js', ...args, '--trusted']); let out = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => out += d); return { child, done: new Promise(ok => child.on('exit', code => ok({ code, out }))) }; };
-const results = d => readFileSync(join(d, 'results.jsonl'), 'utf8').trim().split('\n').slice(1).map(l => { const { slowestMs, ...r } = JSON.parse(l); return JSON.stringify(r); }).sort();
+const results = d => readFileSync(join(d, 'results.jsonl'), 'utf8').trim().split('\n').slice(1).map(l => { const { clockUsed, ...r } = JSON.parse(l); return JSON.stringify(r); }).sort();
 
 test('the schedule is balanced for any size', () => {
   for (const n of [2, 3, 7]) for (const per of [2, 6]) {
@@ -40,6 +40,22 @@ test('games between tied entries decide first place, then a playoff', () => {
   // Ann and Bob both have 2.5 of 4, and Bob took 1.5 of the 2 games between them.
   const decided = table({ '0-1-0': 1, '0-1-1': null, '0-2-0': 0, '0-2-1': 0, '1-2-0': 1, '1-2-1': 2 });
   assert.deepEqual([decided.playoff, decided.rows.map(r => [r.name, r.winRate, r.rank])], [[], [['Bob1', 0.625, 1], ['Ann1', 0.625, 2], ['Cat1', 0.25, 3]]]);
+});
+test('a tie for first place goes to a playoff between only the tied entries', async () => {
+  // Two copies of one deterministic bot with one squad split every pair of games, so they always tie.
+  const d = cupDir({ entries: [entry('Twin1', 'first'), entry('Twin2', 'first')] });
+  for (const n of ['Twin1', 'Twin2', 'Weak']) writeFileSync(join(d, `${n}.py`), `class B:\n    def move(self, g):\n        return g.legal_actions[${n === 'Weak' ? -1 : 0}]\n`);
+  writeFileSync(join(d, 'cup.json'), JSON.stringify({ name: 'Tie', seed: 's', gamesPerPairing: 2, entries: ['Twin1', 'Twin2', 'Weak'].map(n => entry(n, `${n}.py`)) }));
+  const standingsFile = join(d, 'standings.json');
+  assert.match((await cli('playoff', d).done).out, /Finish the cup first/);
+  writeFileSync(standingsFile, JSON.stringify({ playoff: [] }));
+  assert.match((await cli('playoff', d).done).out, /no tie/);
+  writeFileSync(standingsFile, JSON.stringify({ playoff: ['Twin1', 'Twin2'] }));
+  const r = await cli('playoff', d).done;
+  assert.equal(r.code, 0, r.out); assert.match(r.out, /10 of 10 games/);
+  const p = loadCup(join(d, 'playoff'));
+  assert.deepEqual(p.entries.map(e => e.name), ['Twin1', 'Twin2']); assert.equal(p.gamesPerPairing, 10); assert.ok(p.entries[0].bot.includes('playoff'));
+  assert.equal((await cli('playoff', d).done).code, 0); // again: nothing left to play
 });
 test('bad settings are all reported together', () => {
   const d = cupDir({ gamesPerPairing: 3, models: {}, entries: [entry('x'), entry('Same', '../../etc/passwd'), entry('same', 'random', 'Nowhere')] });
@@ -84,6 +100,6 @@ test('a cup with models needs headroom, records calls, and replays them for free
   const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0], usd: 0.001 }; };
   const game = schedule(3, 2)[0], first = await (await cupPlayer(cup, { provider }))(game);
   assert.equal(first.record.calls[0].length, 5); assert.equal(live, 5);
-  const again = await (await cupPlayer(cup, { provider }))(game, { tape: first.record.calls });
+  const again = await (await cupPlayer(cup, { provider }))(game, { recorded: first.record });
   assert.equal(live, 5); assert.deepEqual(again.record.picked, first.record.picked); assert.equal(again.record.turns, first.record.turns);
 });

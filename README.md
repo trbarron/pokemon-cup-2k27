@@ -2,7 +2,7 @@
 
 Pokémon Cup 2k27 is a tournament for bots. The bots play Gen 3 single battles. Each entry has one bot and one squad of six Pokémon. For each game, a bot picks four of the six.
 
-This repository has the rules, the match engine, the organizer, the house bots and the trial results. The last day for entries is February 14, 2027. The entry form is not ready yet.
+This repository has the rules, the match engine, the organizer, the house bots and the trial results. The last day for entries is February 14, 2027.
 
 - [Poster](docs/infographic.png) ([web version](docs/infographic.html))
 - [Rules](RULES.md)
@@ -78,10 +78,9 @@ The house bots do not use models. The same view always gives the same decision.
 | `src/container.js` | Runs a Python bot in a container |
 | `src/calc.js` | Damage estimates |
 | `python/` | Modules for Python bots, the validator and the worker |
-| `bots/` | House bots, and `StarterStan.py` for you to copy |
+| `bots/` | House bots, `StarterStan.py` for you to copy, and `SweeperSue.py` as an example strategy |
 | `squads/`, `cups/` | Examples |
 | `verify/` | TLA+ specifications and checks |
-| `archive/` | The first prototype, for double battles |
 
 [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) simulates the battles. `package.json` sets its version. The Python interface and the verification method come from the Camel Up Cup.
 

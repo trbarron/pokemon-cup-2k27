@@ -11,6 +11,7 @@
     "pool": "node scripts/build-pool.js",
     "squad": "node scripts/check-squad.js",
     "play": "node scripts/play.js",
+    "watch": "node scripts/watch.js",
     "cup": "node scripts/cup.js",
     "docs": "node scripts/check-docs.js",
     "verify": "python3 verify/run.py",

@@ -1,0 +1,53 @@
+Scyther @ Leftovers
+Ability: Swarm
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Swords Dance
+- Aerial Ace
+- Silver Wind
+- Quick Attack
+
+Kabutops @ Hard Stone
+Ability: Battle Armor
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Swords Dance
+- Rock Slide
+- Brick Break
+- Surf
+
+Quagsire @ Soft Sand
+Ability: Water Absorb
+EVs: 252 HP / 252 Atk / 4 Def
+Adamant Nature
+- Earthquake
+- Ice Beam
+- Surf
+- Toxic
+
+Lanturn @ Mystic Water
+Ability: Volt Absorb
+EVs: 252 HP / 252 SpA / 4 SpD
+Modest Nature
+- Surf
+- Thunderbolt
+- Ice Beam
+- Thunder Wave
+
+Arcanine @ Charcoal
+Ability: Intimidate
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+- Fire Blast
+- Flamethrower
+- Extreme Speed
+- Toxic
+
+Kangaskhan @ Silk Scarf
+Ability: Early Bird
+EVs: 252 HP / 252 Atk / 4 Spe
+Adamant Nature
+- Return
+- Earthquake
+- Shadow Ball
+- Fake Out

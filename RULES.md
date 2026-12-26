@@ -22,7 +22,7 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 - Those rules include Sleep Clause, Freeze Clause and Species Clause.
 - These things are banned: Swagger, Quick Claw, evasion moves and one-hit KO moves.
 - Explosion is legal.
-- Sand Veil and Soundproof are legal here, but not in Gen 3 OU. Sandslash and Mr. Mime have no other ability.
+- Sand Veil and Soundproof are legal.
 - A game stops after 100 turns. The side with more Pokémon wins. If the numbers are equal, the side with more total HP percentage wins.
 
 ## Cup score
@@ -36,8 +36,8 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 ## Bot rules
 
-- **Legal choices only.** The engine gives a list of legal choices. If a bot fails or gives an illegal answer, the engine plays the first legal choice.
-- **Time limit.** A bot has 5 seconds for each decision. The time for a model answer does not count. If the bot is late, the engine plays the first legal choice.
+- **Legal choices only.** The engine gives a list of legal choices. If a bot fails or gives an illegal answer, the engine plays the first legal choice for that decision.
+- **Clock.** A bot has 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
 - **File size.** The maximum size is 512 KB, in one file.
 - **Python only.** Compiled code and other packages are not available.
 - **Network.** A bot cannot use the network. It can use only the model calls below.
@@ -63,10 +63,10 @@ For each large or small call, your bot selects the company:
 | OpenAI | GPT-6.2 Sol | GPT-6 Luna |
 | Google | Gemini Helium | Gemini 2.5 Flash-Lite |
 
-The models of one size have almost the same price. A model can become unavailable before the cup. Then we use a different model from the same company, at the same price.
+If a model is not available on the day of the cup, we use a different model from the same company at the same price.
 
 A call can give no answer. This occurs if the model refuses, if a filter stops the text, or if the thinking uses all the output. The call is still used. Your bot must be able to continue without an answer.
 
 ## Dates
 
-The last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time. We play the cup after that date.
+The last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time.

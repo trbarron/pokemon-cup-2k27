@@ -20,7 +20,7 @@ import os as _os
 
 __all__ = [
     "USE_MOVE", "SWITCH", "PICK_TEAM", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
-    "damage", "accuracy", "effectiveness", "speed", "speed_range", "best_damage", "likely_moves", "sandbox",
+    "damage", "accuracy", "effectiveness", "speed", "outspeeds", "best_damage", "likely_moves", "sandbox",
     "ask_large", "ask_small", "ask_jev", "calls_left",
 ]
 
@@ -42,6 +42,9 @@ class MoveInfo:
         self.description = data["description"]
         self.fixed = data.get("fixed", False)  # always 100 damage at level 100, like Seismic Toss
         self.self_destruct = data.get("self_destruct", False)
+        self.boosts = data.get("boosts", {})  # what a setup move does to its user, such as {"atk": 2}
+        self.status = data.get("status")      # what a status move does to its target, such as "par" or "slp"
+        self.heals = data.get("heals", False)
 
     def __repr__(self):
         return f"MoveInfo({self.name})"
@@ -216,23 +219,27 @@ def accuracy(move, g=None):
     return 1 if m.id == "thunder" and (g or _current).weather == "raindance" else m.accuracy
 
 
-def speed(mon):
-    """Speed after boosts, paralysis and weather. Exact for your Pokemon. For the opponent it is only a
-    guess, from an average build of that species: see speed_range()."""
-    result = _stats(mon)["spe"] * _boost(mon.boosts.get("spe", 0)) * (0.25 if mon.status == "par" else 1)
+def _speed_factor(mon):
     weather = mon._state.weather
     fast = (mon.ability == "swiftswim" and weather == "raindance") or (mon.ability == "chlorophyll" and weather == "sunnyday")
-    return result * 2 if fast else result
+    return _boost(mon.boosts.get("spe", 0)) * (0.25 if mon.status == "par" else 1) * (2 if fast else 1)
 
 
-def speed_range(mon):
-    """The lowest and highest Speed that a Pokemon can have now, for any EVs, IVs and nature.
-    For your own Pokemon, both are its exact Speed."""
-    now = speed(mon)
+def speed(mon):
+    """Speed after boosts, paralysis and weather. For your Pokemon, one exact number.
+    For an opposing Pokemon, (lowest, highest): what is possible for any EVs, IVs and nature."""
+    factor = _speed_factor(mon)
     if mon.stats:
-        return now, now
-    base, factor = SPECIES[mon.species]["base_stats"]["spe"], now / _stats(mon)["spe"]
+        return mon.stats["spe"] * factor
+    base = SPECIES[mon.species]["base_stats"]["spe"]
     return int((2 * base + 5) * 0.9) * factor, int((2 * base + 99) * 1.1) * factor
+
+
+def outspeeds(mine, foe):
+    """True if your Pokemon is certainly faster, False if it is certainly slower, None if you can't know.
+    Moves with priority, such as Quick Attack, ignore Speed."""
+    own, (low, high) = speed(mine), speed(foe)
+    return True if own > high else False if own < low else None
 
 
 def likely_moves(mon):

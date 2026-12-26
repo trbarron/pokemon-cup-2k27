@@ -11,7 +11,7 @@ const asset = p => readFileSync(new URL(`../../assets/${p}`, import.meta.url)).t
 export const embed = data => JSON.stringify(data).replace(/[<>&\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 /** `replay(game)` resolves to the match result with its log. */
-export async function buildShow({ cup, games, records, table, replay, featured, onGame = () => {} }) {
+export async function buildShow({ cup, games, records, table, replay, featured, order = true, onGame = () => {} }) {
   const played = new Map();
   const queue = games.slice();
   await Promise.all(Array.from({ length: 3 }, async () => {
@@ -21,7 +21,7 @@ export async function buildShow({ cup, games, records, table, replay, featured, 
       onGame(played.size);
     }
   }));
-  const rounds = planShow(games, cup.entries.length, played, { featured });
+  const rounds = order ? planShow(games, cup.entries.length, played, { featured }) : [games.map(g => ({ ...g, full: true }))];
   const data = {
     name: cup.name,
     entries: cup.entries.map(e => ({ name: e.name, author: e.author, squad: e.squad.map(s => s.species || s.name) })),

@@ -1,24 +1,26 @@
 // npm run cup -- check <folder>                 validate the settings, squads and bots, with one test game each
 // npm run cup -- run <folder> [workers]         play every remaining game; safe to stop and run again
+// npm run cup -- playoff <folder> [workers]     play the entries that are tied for first place
 // npm run cup -- standings <folder>             show the table so far
 // npm run cup -- replay <folder> <game> [file]  replay a finished game and save its Showdown log
 // npm run cup -- show <folder> [featured]       make show.html, a page that plays the finished cup; featured is full battles per round
 // npm run cup -- audit <folder> [percent]       replay a sample of finished games and compare results
 // Python bots run in containers. Add --trusted to run them directly, but only if you have read them all.
-import { existsSync, writeFileSync } from 'node:fs';
-import { Ledger, cupPaths, fingerprint, loadCup, lock, publish, runGames, schedule, standings } from '../src/organizer.js';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { Ledger, cupPaths, fingerprint, loadCup, lock, makePlayoff, publish, runGames, schedule, standings } from '../src/organizer.js';
 import { cupPlayer, pool } from '../src/cup-player.js';
 import { buildShow } from '../src/show/build.js';
 import { IMAGE, prepareContainers } from '../src/container.js';
 import { MAX_COST_PER_GAME, checkModels, costOf } from '../src/models.js';
 
 const trusted = process.argv.includes('--trusted');
-const [command, dir, ...rest] = process.argv.slice(2).filter(a => a !== '--trusted');
-const usage = 'usage: npm run cup -- check|run|standings|replay|audit|show <folder>';
+let [command, dir, ...rest] = process.argv.slice(2).filter(a => a !== '--trusted');
+const usage = 'usage: npm run cup -- check|run|playoff|standings|replay|audit|show <folder>';
 const same = (a, b) => ['winner', 'turns', 'capped'].every(k => a[k] === b[k]) && JSON.stringify(a.picked) === JSON.stringify(b.picked);
 
 async function main() {
-  if (!dir || !['check', 'run', 'standings', 'replay', 'audit', 'show'].includes(command)) throw new Error(usage);
+  if (command === 'playoff' && dir) { dir = await playoffFolder(dir); command = 'run'; }
+  if (!dir || !['check', 'run', 'playoff', 'standings', 'replay', 'audit', 'show'].includes(command)) throw new Error(usage);
   const cup = loadCup(dir), paths = cupPaths(dir), names = cup.entries.map(e => e.name);
   const games = schedule(names.length, cup.gamesPerPairing);
   const container = !trusted && cup.entries.some(e => e.bot.endsWith('.py'));
@@ -26,7 +28,7 @@ async function main() {
   const show = table => {
     console.log(`${cup.name}: ${table.played} of ${table.total} games${table.complete ? '' : ' (provisional)'}`);
     console.table(table.rows.map(r => ({ rank: r.rank, name: r.name, 'win %': (100 * r.winRate).toFixed(1), wins: r.wins, losses: r.losses, ties: r.ties, 'bad choices': r.badChoices, timeouts: r.timeouts })));
-    if (table.complete && table.playoff.length) console.log(`Tied for first after the head-to-head games: ${table.playoff.join(', ')}. They need a playoff.`);
+    if (table.complete && table.playoff.length) console.log(`Tied for first after the head-to-head games: ${table.playoff.join(', ')}. Next: npm run cup -- playoff ${dir}`);
   };
   if (command === 'check') {
     const play = await cupPlayer(cup, { container });
@@ -73,7 +75,7 @@ async function main() {
         if (!table.complete) throw new Error(`Only ${table.played} of ${table.total} games are finished`);
         if (!Number.isInteger(featured) || featured < 0) throw new Error('featured must be a whole number, 0 or more');
         const html = await buildShow({ cup, games, records: ledger.records, table, featured, replay: async g => {
-          const recorded = ledger.records.get(g.id), again = await play(g, { keepLog: true, tape: recorded.calls });
+          const recorded = ledger.records.get(g.id), again = await play(g, { keepLog: true, recorded });
           if (!same(recorded, again.record)) throw new Error(`The replay of game ${g.id} ended differently from the recorded game`);
           return again;
         }, onGame: n => { if (n % 50 === 0) console.log(`${n} of ${games.length} games`); } });
@@ -82,7 +84,7 @@ async function main() {
       } else if (command === 'replay') {
         const game = games.find(g => g.id === rest[0]), record = ledger.records.get(rest[0]);
         if (!record) throw new Error(`No finished game called ${rest[0]}. Games look like ${games[0].id}.`);
-        const again = await play(game, { keepLog: true, tape: record.calls });
+        const again = await play(game, { keepLog: true, recorded: record });
         if (!same(record, again.record)) throw new Error('The replay ended differently from the recorded game');
         const file = rest[1] ?? `${game.id}.log`;
         writeFileSync(file, again.result.log.join('\n') + '\n');
@@ -91,12 +93,22 @@ async function main() {
         const finished = games.filter(g => ledger.records.has(g.id)), step = Math.max(1, Math.round(100 / Number(rest[0] ?? 5)));
         const sample = finished.filter((_, i) => i % step === 0);
         const wrong = [];
-        for (const g of sample) if (!same(ledger.records.get(g.id), (await play(g, { tape: ledger.records.get(g.id).calls })).record)) wrong.push(g.id);
+        for (const g of sample) if (!same(ledger.records.get(g.id), (await play(g, { recorded: ledger.records.get(g.id) })).record)) wrong.push(g.id);
         if (wrong.length) throw new Error(`${wrong.length} of ${sample.length} replays differ: ${wrong.join(', ')}`);
         console.log(`${sample.length} games replayed, all match`);
       }
     }
     ledger.close();
   } finally { release(); }
+}
+/** Finds who is tied in a finished cup, and makes the folder where they play it out. */
+async function playoffFolder(from) {
+  loadCup(from);
+  const paths = cupPaths(from);
+  if (!existsSync(paths.standings)) throw new Error('Finish the cup first');
+  const { playoff } = JSON.parse(readFileSync(paths.standings, 'utf8'));
+  if (!playoff.length) throw new Error('There is no tie for first place');
+  console.log(`Playoff: ${playoff.join(', ')}`);
+  return makePlayoff(from, playoff);
 }
 main().catch(err => { console.error(err.message); process.exitCode = 1; });

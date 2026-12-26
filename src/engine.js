@@ -192,12 +192,14 @@ function resampleTimers(p, prng) {
 }
 
 /** Plays one match. House bots are pure functions of the view. Each bot is { name, decide(view, ctx) }, where decide returns an index into view.legal. */
-export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns = MAX_TURNS, onEvent = null, models = [] }) {
+export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns = MAX_TURNS, onEvent = null, models = [], replays = [] }) {
   // A bot with open() gets a fresh player for each match, such as a Python process.
   const players = [];
   try {
-    for (const [i, b] of bots.entries()) players.push(b.open ? await b.open(i, models[i]) : b);
-    return await runMatch({ seed, teams, bots: players, keepLog, maxTurns, onEvent });
+    for (const [i, b] of bots.entries()) players.push(b.open ? await b.open(i, models[i], replays[i]) : b);
+    const result = await runMatch({ seed, teams, bots: players, keepLog, maxTurns, onEvent });
+    result.stats.forEach((s, i) => { s.clockUsed = players[i].clockUsed?.() ?? s.ms / 1000; s.outAt = players[i].outAt?.() ?? null; });
+    return result;
   } finally { for (const p of players) p.close?.(); }
 }
 async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {

@@ -12,8 +12,6 @@ class MyBot:
 
 `g` is the view. It has all the data that your bot can see. The view is always from your side: `g.team` is your squad, and `g.foe_team` is the opposing squad.
 
-The two formats from the Camel Up Cup also operate: `move(player, g)` and `move(self, player, g)`.
-
 ## Start
 
 You need only Python 3.12 or later. On Windows, use WSL.
@@ -46,11 +44,29 @@ You need only Python 3.12 or later. On Windows, use WSL.
    python3 cup.py play bots/MyBot.py squads/example.txt search Power
    ```
 
+7. Watch some games, to see what your bot does:
+
+   ```sh
+   python3 cup.py watch bots/MyBot.py Kanto heuristic Johto
+   ```
+
+   Then open `watch.html` in a browser.
+
 The first command downloads the battle simulator into this folder. This takes about one minute.
 
 ## Decisions
 
-For each decision, return one item from `g.legal_actions`. Each item is a list of integers.
+The engine calls `move` for each decision. `g.phase` gives the type of decision:
+
+| `g.phase` | When | Your bot returns |
+|---|---|---|
+| `"teampreview"` | One time, before turn 1 | Four of the six Pokémon. The first one is the lead |
+| `"move"` | Each turn | A move or a switch |
+| `"switch"` | After your Pokémon faints | The Pokémon that replaces it |
+
+At team preview, `g.foe_team` shows the six opposing species. The other bot does not see your picks.
+
+Return one item from `g.legal_actions`. Each item is a list of integers.
 
 | Action | Meaning |
 |---|---|
@@ -68,7 +84,7 @@ If there is only one legal choice, the engine does not call your bot.
 
 | Field | Meaning |
 |---|---|
-| `g.phase` | `"teampreview"`: pick four. `"move"`: a usual turn. `"switch"`: replace a Pokémon that fainted |
+| `g.phase` | The type of decision. Refer to the table above |
 | `g.turn` | The turn number |
 | `g.weather` | The weather, or `None` |
 | `g.my_spikes`, `g.foe_spikes` | The layers of Spikes on each side |
@@ -125,17 +141,36 @@ The events that follow a `move` are the results of that move. HP is always a per
 | `cup.best_damage(attacker, target)` | The damage of the best move, multiplied by its accuracy |
 | `cup.accuracy(move)` | The chance to hit, from 0 to 1 |
 | `cup.effectiveness("Water", target)` | The type multiplier |
-| `cup.speed(mon)` | The Speed after boosts, paralysis and weather |
-| `cup.speed_range(mon)` | The lowest and the highest possible Speed |
+| `cup.speed(mon)` | For your Pokémon, its Speed. For an opposing Pokémon, `(lowest, highest)` |
+| `cup.outspeeds(mine, foe)` | `True`: your Pokémon is faster. `False`: it is slower. `None`: not known |
 | `cup.likely_moves(mon)` | The known moves and the probable moves, to a total of four |
-| `cup.MOVES["surf"]`, `cup.SPECIES["Lapras"]` | Data about a move or a species |
+| `cup.MOVES["surf"]`, `cup.SPECIES["Lapras"]` | Data about a move or a species. Refer to the table below |
 | `cup.sandbox()` | A simulator |
 
 You can use the tools on each Pokémon from the two sides. The stats of your Pokémon are exact. The stats of an opposing Pokémon are guesses from an average build of the species. Your bot never gets the real EVs, IVs or nature.
 
-To find the real Speed of an opposing Pokémon, look at the sequence of the moves in `g.history`. Ignore moves with priority. The real Speed is always in `cup.speed_range(mon)`.
+`cup.speed()` includes boosts, paralysis and weather. The real Speed of an opposing Pokémon is always in its range. To find it more accurately, look at the sequence of the moves in `g.history`. Ignore moves with priority.
 
 The tools use the weather of the state that the Pokémon comes from. Thus they also operate on simulated states.
+
+A move has these fields:
+
+| Field | Meaning |
+|---|---|
+| `name`, `type`, `category`, `description` | The usual data |
+| `power`, `accuracy`, `priority`, `pp` | Numbers. `accuracy` is from 0 to 1 |
+| `boosts` | The effect of a setup move, such as `{"atk": 2}` |
+| `status` | The effect of a status move, such as `"par"` or `"slp"` |
+| `heals` | `True` for a move that restores HP |
+
+To examine a possible future, change a copy of the state. For example, this gives your damage after Swords Dance:
+
+```python
+import copy
+later = copy.deepcopy(g)
+later.active.boosts["atk"] = 2
+cup.best_damage(later.active, later.foe_active)
+```
 
 ### Simulator
 
@@ -166,7 +201,7 @@ class MyBot:
         return g.legal_actions[0]
 ```
 
-If you need only the events of the game, use `g.history`. The notes do not stay for the next game. If your bot ignores the time limit, the engine starts it again and the notes are lost.
+If you need only the events of the game, use `g.history`. The notes do not stay for the next game. If your bot uses too much memory, the engine starts it again and the notes are lost.
 
 ## Model calls
 
@@ -197,31 +232,38 @@ You can select a different company for each call:
 plan = cup.ask_large("My team is ... What is the best plan?", company="google")
 ```
 
-The model sees only the text that you send. The time for an answer does not count against your time limit.
+The model sees only the text that you send. The time for an answer does not use your clock.
 
 Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off when you use `cup.py`.
 
 [The rules](../RULES.md) give the size limits.
 
-## Speed
+## Example strategy
 
-We measured these times on a small computer with four cores. The time limit is 5 seconds for each decision.
+[`bots/SweeperSue.py`](../bots/SweeperSue.py) is a setup sweeper with about 55 lines of code. Its squad is [`squads/sweeper.txt`](../squads/sweeper.txt). It has four parts, and you can change each of them:
+
+1. `pick` selects a sweeper and three other Pokémon. The sweeper does not lead.
+2. `switch_value` brings the sweeper in when the opposing Pokémon cannot hurt it much.
+3. `move_value` uses the setup move when it is safe, and attacks after that.
+4. `switch_value` also keeps the sweeper in the battle after it uses a setup move.
+
+## Speed
 
 | Call | Time |
 |---|---|
 | `cup.damage()`, `cup.speed()` and equivalent calls | Less than 10 µs |
 | `cup.sandbox()` | 2 ms |
-| `box.step()` | 2 ms. This gives about 2,500 steps for each decision |
+| `box.step()` | 2 ms |
 | `box.step(extra_turns=3)` | 4 ms |
 
 ## Limits
 
 - **Size.** One file, with a maximum size of 512 KB.
-- **Time.** 5 seconds for each decision.
-- **Errors.** If your bot fails, is late or gives an illegal answer, the engine plays the first legal choice.
+- **Clock.** 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
+- **Errors.** If your bot fails or gives an illegal answer, the engine plays the first legal choice for that decision.
 - **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
 - **Not available.** Files, the network, `time`, `eval`, `exec` and names such as `__class__`.
-- **Same result each time.** The engine sets the seed for `random`. To limit a search, count the steps.
+- **Same result each time.** The engine sets the seed for `random`. Your bot cannot read the clock. To limit a search, count the steps. 25 seconds is about 10,000 steps.
 
 ## House bots
 

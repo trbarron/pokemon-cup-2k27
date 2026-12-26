@@ -1,6 +1,6 @@
 # Writing style
 
-All documents in this repository use Simplified Technical English (STE). The standard is ASD-STE100. The purpose is clear text for readers and for agents.
+All documents use Simplified Technical English (ASD-STE100). Write the decision, not the discussion that caused it.
 
 ## Rules
 
@@ -15,7 +15,7 @@ All documents in this repository use Simplified Technical English (STE). The sta
 9. Write a maximum of six sentences in a paragraph.
 10. Put a warning before the step that it applies to.
 
-`npm run docs` finds long sentences, contractions and some incorrect words. It cannot check the full standard. The full standard also has a dictionary of approved words.
+`npm run docs` finds long sentences, contractions and some incorrect words.
 
 ## Project words
 

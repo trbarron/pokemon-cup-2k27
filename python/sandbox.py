@@ -5,7 +5,7 @@ Adapted from the Camel Up Cup's lambda/sandbox.py. Defense is layered:
   1. AST validation: only allowlisted imports, no exec/eval/open/dunder access.
   2. Guarded execution: restricted builtins, and allowlisted modules are handed
      out as read-only views without their private names or nested modules.
-  3. Per-move wall-clock timer (SIGALRM) enforcing the 5s house rule.
+  3. A clock for the whole game (SIGALRM), like a chess clock.
 
 This catches mistakes and casual cheating. It is not a security boundary:
 run other people's bots inside a locked-down container.
@@ -278,7 +278,7 @@ def _sanitize_action(result):
 
 class TimedBot:
     """
-    Wraps a bot class with a per-move SIGALRM wall-clock limit. The engine
+    Wraps a bot class with a clock for the whole game. The engine
     treats raised Exceptions like any bot crash (it plays the first legal
     choice) and counts timeouts separately.
 
@@ -286,17 +286,20 @@ class TimedBot:
     Camel Up styles also work: move(player, g) and move(self, player, g).
     """
 
-    def __init__(self, cls, limit_s=5.0):
+    def __init__(self, cls, clock_s=25.0):
         names = list(inspect.signature(cls.move).parameters)
         bound = names[:1] == ["self"] or len(names) == 3
         self._target = cls() if bound else cls
         self._wants_player = len(names) - bound == 2
         if len(names) - bound not in (1, 2):
             raise ValueError("move() must be move(self, g)")
-        self.limit_s = limit_s
+        self.clock = clock_s  # seconds left; worker.py stops it during model calls
         self.timeouts = 0
 
     def move(self, player, g):
+        if self.clock <= 0:
+            self.timeouts += 1
+            raise RuntimeError("out of time")
         timed_out = False
 
         def _on_alarm(signum, frame):
@@ -307,7 +310,7 @@ class TimedBot:
         previous = signal.signal(signal.SIGALRM, _on_alarm)
         # Repeating interval (50 ms) so even a bare `except:` cannot silently
         # eat a single-shot alarm and keep running indefinitely.
-        signal.setitimer(signal.ITIMER_REAL, self.limit_s, 0.05)
+        signal.setitimer(signal.ITIMER_REAL, self.clock, 0.05)
         try:
             result = self._target.move(player, g) if self._wants_player else self._target.move(g)
             if timed_out:
@@ -315,14 +318,15 @@ class TimedBot:
             return _sanitize_action(result)
         except MoveTimeout:
             self.timeouts += 1
-            raise RuntimeError("move timed out") from None
+            raise RuntimeError("out of time") from None
         except SystemExit:
             raise
         except BaseException as e:
             if timed_out:
                 self.timeouts += 1
-                raise RuntimeError("move timed out") from None
+                raise RuntimeError("out of time") from None
             raise RuntimeError(f"bot raised {type(e).__name__}: {e}") from None
         finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
+            left, _ = signal.setitimer(signal.ITIMER_REAL, 0)
+            self.clock = 0 if timed_out else left
             signal.signal(signal.SIGALRM, previous)

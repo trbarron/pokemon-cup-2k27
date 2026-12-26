@@ -1,7 +1,7 @@
 // Runs a Cup: a fair schedule, a crash-safe results file, and standings.
 // verify/tla/Cup.tla models this file. Run verify/run.py after changing it.
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, ftruncateSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, fsyncSync, ftruncateSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEAMS, team, parseSquad, checkTeam } from './sets.js';
@@ -187,5 +187,20 @@ export function standings(names, games, records) {
 export function publish(path, cup, table) {
   if (!table.complete) throw new Error(`Only ${table.played} of ${table.total} games are finished`);
   writeFileSync(path, JSON.stringify({ cup: cup.name, gamesPerPairing: cup.gamesPerPairing, playoff: table.playoff, entries: table.rows.map(r => ({ ...r, author: cup.entries.find(e => e.name === r.name).author })) }, null, 1) + '\n');
+}
+/**
+ * Writes a cup folder, inside the first one, for entries that are still tied for first place. The bots and
+ * squads are copied, so later changes can't touch it. Returns its path. Safe to call again.
+ */
+export function makePlayoff(dir, tied) {
+  const cup = JSON.parse(readFileSync(join(dir, 'cup.json'), 'utf8')), target = join(dir, 'playoff');
+  mkdirSync(target, { recursive: true });
+  const copy = (e, key, ext) => { const from = resolve(dir, String(e[key])); if (!existsSync(from) || !String(e[key]).endsWith(ext)) return e[key]; const to = `${e.name}${ext}`; copyFileSync(from, join(target, to)); return to; };
+  const playoff = { ...cup, name: `${cup.name} playoff`, seed: `${cup.seed} playoff`, gamesPerPairing: 10,
+    entries: tied.map(name => { const e = cup.entries.find(x => x.name === name); return { ...e, bot: copy(e, 'bot', '.py'), squad: copy(e, 'squad', '.txt') }; }) };
+  const file = join(target, 'cup.json'), text = JSON.stringify(playoff, null, 2) + '\n';
+  if (existsSync(join(target, 'results.jsonl')) && existsSync(file) && readFileSync(file, 'utf8') !== text) throw new Error(`${target} already has results from different settings`);
+  writeFileSync(file, text);
+  return target;
 }
 export const cupPaths = dir => ({ results: join(dir, 'results.jsonl'), lock: join(dir, 'cup.lock'), standings: join(dir, 'standings.json'), show: join(dir, 'show.html') });

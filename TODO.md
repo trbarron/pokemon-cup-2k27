@@ -11,7 +11,7 @@ This list has the open work for Pokémon Cup 2k27. Each person or agent can clai
 5. Work in your own clone or Git worktree. Do not use the same checkout as a different agent.
 6. Change only the files that the item lists. If you must change other files, add them to the item first.
 7. Run `npm test` and `npm run docs`. Docker must be on, or the tests skip the containers. If you changed `src/engine.js` or `src/organizer.js`, also run `npm run verify`.
-8. Move the item to "Complete" in the same commit as the work. Write one line about the result.
+8. Remove the item in the same commit as the work. The Git history keeps the record.
 
 If you stop before the end, change the status to `open`. Write the things that you learned.
 
@@ -30,37 +30,13 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Files:** `src/models.js`, `RULES.md`
 - **Complete when:** The limits and the `effort` setting are correct for each model, and `RULES.md` gives the measured cost.
 
-### 4. Make the entry form
-- **Status:** in progress: Claude (with Tyler), 2026-12-26. The form is live, but the page is not linked from the homepage.
+### 4. Turn on the alerts for the entry form
+- **Status:** in progress: Claude (with Tyler), 2026-12-26. The form is live. The alerts are not.
 - **Work that remains:** Tyler runs `scripts/setup-pokemon-cup-mail.sh` in the website repository, and then we deploy the website again. Then send a test entry and make sure that the alert arrives.
 
 ## Improvements
-
-### 12. Rehearse a full cup, and add a playoff command
-- **Status:** in progress: Claude (with Tyler), 2026-12-26
-- **Files:** `scripts/cup.js`, `src/organizer.js`, `docs/running-a-cup.md`, `python/pokemoncup.py`, new files in `bots/` and `squads/`
 
 ### 8. Write an example bot with notes and model calls
 - **Status:** open. Complete item 2 first.
 - **Files:** `docs/writing-a-bot.md`, new file in `bots/`
 - **Complete when:** `check-bot` accepts the bot with model calls on and off.
-
-## Complete
-
-- 2026-12-26: Match engine, species pool, house bots and trials
-- 2026-12-26: Python interface, bot checker and starter bot
-- 2026-12-26: Organizer with TLA+ checks
-- 2026-12-26: Model calls with saved answers. Refer to item 2 for the test with real services
-- 2026-12-26: Pool of 64 species in Pokédex sequence, and a file limit of 512 KB
-- 2026-12-26: All documents in Simplified Technical English
-- 2026-12-26: Item 1, containers for bots. They add about 0.3 seconds to each game. Tests make sure that a bot cannot escape
-- 2026-12-26: Item 10, checks on GitHub for each push
-- 2026-12-26: Item 11, MIT licence. The last day for entries is February 14, 2027
-- 2026-12-26: Item 6, strong sets and squads. We recommend no bans. Each strong squad that we tested has a counter
-- 2026-12-26: Item 3, final rules. The standings show who needs a playoff
-- 2026-12-26: Item 5, `npm run cup -- show`. One HTML file plays the full cup, with battles, standings and the winner
-- 2026-12-26: One large and three small model calls. Each call can use Anthropic, OpenAI or Google. One OpenRouter key is sufficient
-- 2026-12-26: `cup.py`, so that a person needs only Python to write a bot. `g.history` gives all the public events
-- 2026-12-26: Item 7, stronger Search Sage. It wins 59% ± 4 against Heuristic Hank on 600 unseen random-squad games, at 26 ms per decision
-- 2026-12-26: Item 9, balanced starter squads. Clefable replaces Togetic in Control, bringing the four squads to 46%–53%
-- 2026-12-26: Added Setup Sam (`bots/setup.js`) and `squads/setup.txt` for an Explosion and Belly Drum or Swords Dance house strategy
