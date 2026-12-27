@@ -6,7 +6,6 @@ import random from '../bots/random.js';
 import heuristic from '../bots/heuristic.js';
 import maxdamage from '../bots/maxdamage.js';
 import search from '../bots/search.js';
-import setup from '../bots/setup.js';
 
 const teams = () => [team(TEAMS.Kanto), team(TEAMS.Power)];
 /** Records what side 0 sees while playing a fixed policy. */
@@ -79,7 +78,7 @@ test('search finishes a match without errors', async () => {
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError); assert.equal(r.stats[0].invalid, 0, r.stats[0].lastInvalid);
 });
 test('every house bot gives the same answer to the same view', async () => {
-  for (const bot of [random, maxdamage, heuristic, search, setup]) {
+  for (const bot of [random, maxdamage, heuristic, search]) {
     const twice = { name: 'twice', async decide(view, ctx) {
       const again = rngFor(view), first = await bot.decide(view, ctx);
       const real = ctx.sandbox;

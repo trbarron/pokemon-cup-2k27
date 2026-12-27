@@ -60,7 +60,6 @@ The house bots do not use models. The same view always gives the same decision.
 | Random Randy | Selects a legal choice at random |
 | Max Damage Max | Selects the move with the most damage. It picks four Pokémon at random |
 | Heuristic Hank | Uses written rules for picks, attacks, status, setup moves, healing and switches |
-| Setup Sam | Opens with screens, sleep and Explosion, then sweeps with Belly Drum or Swords Dance. Use with `squads/setup.txt` |
 | Search Sage | Searches two turns ahead across all legal choices with realistic Gen 3 stat estimates |
 
 ## Files

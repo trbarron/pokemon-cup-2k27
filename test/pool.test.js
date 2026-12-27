@@ -48,7 +48,3 @@ test('the example squad file is legal, and custom moves and items survive', () =
   assert.equal(t[0].item, 'Salac Berry');
   assert.ok(t[0].moves.includes('Substitute'));
 });
-test('the setup squad file is legal', () => {
-  const t = parseSquad(readFileSync(new URL('../squads/setup.txt', import.meta.url), 'utf8'));
-  assert.equal(checkTeam(t), null);
-});
