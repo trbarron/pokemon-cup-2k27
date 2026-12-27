@@ -72,3 +72,5 @@ A call can give no answer. This occurs if the model refuses, if a filter stops t
 ## Dates
 
 The last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time.
+
+The organizer of the cup can also enter. The last day for the entry of the organizer is two weeks earlier: Sunday, January 31, 2027, at 23:59 Mountain Time. After that, the organizer cannot change it.

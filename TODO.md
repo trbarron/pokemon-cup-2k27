@@ -45,6 +45,9 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 ## Before the cup starts
 
+### 16. Send the entry of the organizer
+- **Status:** open. **Tyler** does this before the end of January 31, 2027.
+
 ### 15. Rehearse the cup again
 - **Status:** open. Complete item 2 first.
 - **Reason:** The last rehearsal was before the clock for each game, `pick` and the new crash rule. It did not use models.
