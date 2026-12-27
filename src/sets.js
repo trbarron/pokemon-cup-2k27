@@ -43,6 +43,7 @@ Scyther|Leftovers|Swarm|atk|Swords Dance, Aerial Ace, Silver Wind, Quick Attack
 Venomoth|Leftovers|Shield Dust|spa|Sleep Powder, Psychic, Sludge Bomb, Signal Beam
 Venusaur|Leftovers|Overgrow|tankA|Sleep Powder, Swords Dance, Sludge Bomb, Synthesis
 Victreebel|Leftovers|Chlorophyll|tankA|Sleep Powder, Swords Dance, Sludge Bomb, Synthesis
+Weezing|Leftovers|Levitate|bulk|Sludge Bomb, Fire Blast, Will-O-Wisp, Pain Split
 Ampharos|Magnet|Static|tankS|Thunderbolt, Fire Punch, Thunder Wave, Toxic
 Azumarill|Choice Band|Huge Power|tankA|Return, Double-Edge, Brick Break, Surf
 Elekid|Magnet|Static|spa|Thunderbolt, Ice Punch, Cross Chop, Thunder Wave
@@ -73,7 +74,6 @@ Minun|Leftovers|Minus|spa|Thunderbolt, Toxic, Protect, Thunder Wave
 Plusle|Leftovers|Plus|spa|Thunderbolt, Toxic, Protect, Wish
 Sableye|Leftovers|Keen Eye|bulk|Seismic Toss, Knock Off, Toxic, Recover
 Shiftry|Leftovers|Chlorophyll|atk|Swords Dance, Shadow Ball, Brick Break, Explosion
-Vibrava|Leftovers|Levitate|atk|Earthquake, Rock Slide, Return, Toxic
 Vigoroth|Leftovers|Vital Spirit|tankA|Bulk Up, Return, Shadow Ball, Slack Off`;
 
 const zero = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };

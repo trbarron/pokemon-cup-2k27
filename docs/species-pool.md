@@ -25,6 +25,7 @@
 | Hypno | 483 | [Smogon](https://www.smogon.com/dex/rs/pokemon/hypno/) | Calm Mind, Psychic, Fire Punch, Thunder Wave |
 | Electrode | 480 | [Smogon](https://www.smogon.com/dex/rs/pokemon/electrode/) | Thunderbolt, Thunder Wave, Toxic, Explosion |
 | Hitmonlee | 455 | [Smogon](https://www.smogon.com/dex/rs/pokemon/hitmonlee/) | Brick Break, Earthquake, Rock Slide, Mach Punch |
+| Weezing | 490 | [Smogon](https://www.smogon.com/dex/rs/pokemon/weezing/) | Sludge Bomb, Fire Blast, Will-O-Wisp, Pain Split |
 | Kangaskhan | 490 | [Smogon](https://www.smogon.com/dex/rs/pokemon/kangaskhan/) | Double-Edge, Return, Earthquake, Shadow Ball |
 | Mr. Mime | 460 | [Smogon](https://www.smogon.com/dex/rs/pokemon/mr-mime/) | Calm Mind, Psychic, Thunderbolt, Fire Punch |
 | Scyther | 500 | [Smogon](https://www.smogon.com/dex/rs/pokemon/scyther/) | Swords Dance, Aerial Ace, Silver Wind, Quick Attack |
@@ -61,7 +62,6 @@
 | Plusle | 405 | [Smogon](https://www.smogon.com/dex/rs/pokemon/plusle/) | Thunderbolt, Toxic, Protect, Wish |
 | Minun | 405 | [Smogon](https://www.smogon.com/dex/rs/pokemon/minun/) | Thunderbolt, Toxic, Protect, Thunder Wave |
 | Camerupt | 460 | [Smogon](https://www.smogon.com/dex/rs/pokemon/camerupt/) | Earthquake, Fire Blast, Rock Slide, Explosion |
-| Vibrava | 340 | [Smogon](https://www.smogon.com/dex/rs/pokemon/vibrava/) | Earthquake, Rock Slide, Return, Toxic |
 | Altaria | 490 | [Smogon](https://www.smogon.com/dex/rs/pokemon/altaria/) | Dragon Dance, Return, Earthquake, Rest |
 | Banette | 455 | [Smogon](https://www.smogon.com/dex/rs/pokemon/banette/) | Shadow Ball, Double-Edge, Will-O-Wisp, Knock Off |
 | Absol | 465 | [Smogon](https://www.smogon.com/dex/rs/pokemon/absol/) | Swords Dance, Return, Shadow Ball, Quick Attack |
