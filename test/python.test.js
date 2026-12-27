@@ -292,3 +292,22 @@ class Uses:
 `));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
+test('Python bots can use their own Hidden Power, and the tools know its type', async () => {
+  const squad = team(['Electabuzz', 'Nidoking', 'Arcanine', 'Lapras', 'Hypno', 'Scyther']);
+  squad[0] = { ...squad[0], moves: ['Hidden Power Grass', 'Thunderbolt', 'Ice Punch', 'Cross Chop'] };
+  const path = file(`import pokemoncup as cup
+class Hidden:
+    def move(self, g):
+        if g.phase == "move" and g.active.species == "Electabuzz":
+            assert g.active.moves[0] == "hiddenpowergrass"
+            assert cup.MOVES["hiddenpowergrass"].type == "Grass"
+            if g.foe_active.species == "Quagsire":
+                assert cup.damage(g.active, g.foe_active, "hiddenpowergrass") > 0.5
+            assert cup.sandbox().step([0, 0], cup.sandbox().foe_state.legal_actions[0], seed=1) is not None
+            return [0, 0]
+        return g.legal_actions[0]
+`);
+  const r = await playMatch({ seed: '1,2,3,4', teams: [squad, team(['Quagsire', 'Lapras', 'Hypno', 'Scyther', 'Arcanine', 'Pinsir'])], bots: [await pythonBot(path), first], keepLog: true });
+  assert.deepEqual([r.stats[0].errors, r.stats[0].invalid], [0, 0], r.stats[0].lastError);
+  assert.ok(r.log.some(l => /^\|move\|p1a: Electabuzz\|Hidden Power/.test(l)));
+});

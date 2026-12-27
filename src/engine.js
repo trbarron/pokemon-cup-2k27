@@ -9,6 +9,7 @@ const format = Dex.formats.get(FORMAT, true);
 export const SCOUT = scout;
 export const MAX_TURNS = 100;
 const SIDES = ['p1', 'p2'];
+export const HIDDEN_POWER_TYPES = gen3.moves.all().filter(m => /^Hidden Power ./.test(m.name)).map(m => m.type).sort();
 const seedOf = rng => [0, 0, 0, 0].map(() => rng.random(0x10000)).join(',');
 
 /** Randomness for one decision, derived only from the view: the same view always gives the same rolls. */
@@ -53,6 +54,9 @@ const base = p => ({
   protectedLast: !!p.volatiles.stall,
   effects: ['substitute', 'leechseed', 'confusion', 'taunt', 'encore'].filter(v => p.volatiles[v]),
 });
+// The battle calls every Hidden Power just 'hiddenpower'. Its owner also sees the type, as in 'hiddenpowergrass'.
+const ownMove = (id, p) => id === 'hiddenpower' ? id + Dex.toID(p.hpType) : id;
+const publicMove = id => id.startsWith('hiddenpower') ? 'hiddenpower' : id;
 const SEE_ALL = { get: () => ({ out: true, moves: [], item: null, ability: null }) };
 const rosterOf = side => side.pokemon.map(p => p.name).sort();
 
@@ -66,7 +70,7 @@ export function buildView(battle, me, reveals, foeRoster) {
     spikes: { mine: mine.sideConditions.spikes?.layers ?? 0, foe: theirs.sideConditions.spikes?.layers ?? 0 },
     mine: mine.pokemon.map(p => ({
       ...base(p), hp: p.hp, maxhp: p.maxhp, stats: { ...p.baseStoredStats },
-      moves: p.moveSlots.map(m => ({ id: m.id, pp: m.pp })), item: p.item, ability: p.ability,
+      moves: p.moveSlots.map(m => ({ id: ownMove(m.id, p), pp: m.pp })), item: p.item, ability: p.ability,
     })),
     foe: foeRoster.map(name => {
       const seen = reveals.get(theirs.id, name), species = gen3.species.get(name);
@@ -88,7 +92,10 @@ export function buildView(battle, me, reveals, foeRoster) {
  */
 export function foeFallback(battle, me, view) {
   const first = legalChoices(battle.sides[1 - me])[0], seen = name => view.foe.find(p => p.species === name);
-  if (first?.type === 'move') return view.foe.find(p => p.active)?.moves.includes(first.move) ? first : null;
+  if (first?.type === 'move') {
+    const move = publicMove(first.move); // the type stays hidden
+    return view.foe.find(p => p.active)?.moves.includes(move) ? { ...first, move } : null;
+  }
   return first?.type === 'switch' && !seen(first.species)?.brought ? null : first ?? null;
 }
 
@@ -112,7 +119,7 @@ export function legalChoices(side) {
     .filter(x => !x.p.isActive && !x.p.fainted).map(({ p, ...x }) => x);
   if (req.forceSwitch) return bench;
   const r = req.active[0];
-  const moves = r.moves.map((m, i) => ({ choice: `move ${i + 1}`, type: 'move', move: m.id, m })).filter(x => !x.m.disabled).map(({ m, ...x }) => x);
+  const moves = r.moves.map((m, i) => ({ choice: `move ${i + 1}`, type: 'move', move: ownMove(m.id, side.active[0]), m })).filter(x => !x.m.disabled).map(({ m, ...x }) => x);
   return r.trapped ? moves : [...moves, ...bench];
 }
 
@@ -150,6 +157,8 @@ export function makeSandbox(battle, me, reveals, rng, foeRoster) {
       return { move: m.name, id: m.id, pp: m.pp, maxpp: m.pp, target: m.target, disabled: false, disabledSource: '', used: false };
     });
     old.moveSlots = old.baseMoveSlots.slice();
+    // Nobody announces the type of a Hidden Power, so it is a guess too.
+    if (guess.includes('hiddenpower')) { old.hpType = old.baseHpType = rng.sample(HIDDEN_POWER_TYPES); old.hpPower = old.baseHpPower = 70; }
     if (known.item === null) old.item = '';
     if (!known.ability) old.ability = old.baseAbility = Dex.toID(set.ability);
     const stats = copy.spreadModify(old.species.baseStats, set);

@@ -127,6 +127,14 @@ Each Pokémon has these fields:
 | `hp`, `max_hp`, `stats`, `pp` | Only for your Pokémon |
 | `brought` | `True`: the Pokémon is a pick. `False`: it is not a pick. `None`: not known |
 
+### Hidden Power
+
+For your Pokémon, `moves` gives the type of Hidden Power, such as `hiddenpowergrass`. All the tools can use it. `cup.MOVES` gives a power of 70. Unusual IVs can make the real power lower.
+
+For an opposing Pokémon, the type stays hidden. `moves` gives only `hiddenpower`, which has a power of 0 in `cup.MOVES`. To find the type, look at the `super_effective`, `resisted` and `immune` events. The simulator guesses the type at random.
+
+`g.history` gives `hiddenpower` for the two sides.
+
 ### History
 
 `g.history` is a list of dictionaries. A bot that uses it does not have to keep notes.
