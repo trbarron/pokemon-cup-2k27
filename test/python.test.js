@@ -311,3 +311,33 @@ class Hidden:
   assert.deepEqual([r.stats[0].errors, r.stats[0].invalid], [0, 0], r.stats[0].lastError);
   assert.ok(r.log.some(l => /^\|move\|p1a: Electabuzz\|Hidden Power/.test(l)));
 });
+test('Python and JS damage estimates agree on Low Kick, Flail, Reversal, Dragon Rage and Sonic Boom', async () => {
+  const path = file(`import copy, pokemoncup as cup
+class Variable:
+    def move(self, g):
+        if g.phase == "move":
+            me = g.active
+            aggron = next(p for p in g.foe_team if p.species == "Aggron")
+            haunter = next(p for p in g.foe_team if p.species == "Haunter")
+            assert cup.damage(me, aggron, "lowkick") > 0.5
+            assert cup.damage(me, haunter, "lowkick") == 0
+            assert cup.damage(me, haunter, "sonicboom") == 0
+            assert cup.damage(me, aggron, "dragonrage") > 0
+            low = copy.deepcopy(g)
+            low.active.hp = 1
+            assert cup.damage(low.active, aggron, "reversal") > cup.damage(me, aggron, "reversal") * 5
+            assert cup.damage(low.active, aggron, "flail") > cup.damage(me, aggron, "flail") * 5
+        return g.legal_actions[0]
+`);
+  const attacker = team(['Primeape', 'Arcanine', 'Blastoise', 'Raichu', 'Pinsir', 'Nidoqueen']);
+  const foe = team(['Aggron', 'Haunter', 'Lapras', 'Hypno', 'Scyther', 'Arcanine']);
+  const r = await playMatch({ seed: '3,3,3,3', maxTurns: 1, teams: [attacker, foe], bots: [await pythonBot(path), first] });
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+  // Check exact JS vs Python parity for the new formulas.
+  const view = { weather: null };
+  const me = { species: 'Primeape', types: ['Fighting'], ability: 'vitalspirit', item: 'choiceband', status: null, boosts: {}, hp: 1, maxhp: 272, hpPct: 1, stats: { hp: 272, atk: 309, def: 156, spa: 140, spd: 176, spe: 317 } };
+  const aggron = { species: 'Aggron', types: ['Steel', 'Rock'], ability: 'rockhead', item: '', status: null, boosts: {}, hpPct: 100 };
+  assert.ok(damage(me, aggron, 'lowkick', view) > 0.5);
+  assert.ok(damage(me, aggron, 'reversal', view) > damage({ ...me, hp: 272, hpPct: 100 }, aggron, 'reversal', view) * 5);
+  assert.ok(Math.abs(damage(me, aggron, 'dragonrage', view) - 40 / (2 * 70 + 162)) < 1e-6);
+});

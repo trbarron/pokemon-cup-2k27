@@ -133,3 +133,11 @@ test('the type of an opposing Hidden Power stays hidden from the view, the fallb
   assert.equal(water[1].fallback.move, 'hiddenpower');
   assert.deepEqual(water, psychic);
 });
+test('Hidden Power Fire uses legal Gen 3 IVs in battle even when IVs are omitted', async () => {
+  let spe = null;
+  const watch = { name: 'watch', decide(view) { if (spe === null) spe = view.mine.find(p => p.species === 'Raichu').stats.spe; return 0; } };
+  const squad = team(TEAMS.Kanto);
+  squad[3] = { ...squad[3], moves: ['Thunderbolt', 'Hidden Power Fire', 'Thunder Wave', 'Brick Break'] };
+  await playMatch({ seed: '1,2,3,4', maxTurns: 1, teams: [squad, team(TEAMS.Power)], bots: [watch, { name: 'first', decide: () => 0 }] });
+  assert.equal(spe, 327); // Timid 252 Spe Raichu with 30 Spe IV, not illegal 31 Spe IV (328)
+});

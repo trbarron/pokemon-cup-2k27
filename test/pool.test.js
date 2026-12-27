@@ -48,3 +48,20 @@ test('the example squad file is legal, and custom moves and items survive', () =
   assert.equal(t[0].item, 'Salac Berry');
   assert.ok(t[0].moves.includes('Substitute'));
 });
+test('checkTeam applies Gen 3 Hidden Power IVs, keeps valid custom IVs and rejects mismatches', () => {
+  const fire = team(TEAMS.Kanto);
+  fire[3] = { ...fire[3], moves: ['Thunderbolt', 'Hidden Power Fire', 'Thunder Wave', 'Brick Break'] };
+  assert.equal(checkTeam(fire), null);
+  assert.deepEqual(fire[3].ivs, { hp: 31, atk: 30, def: 31, spa: 30, spd: 31, spe: 30 });
+
+  const customGrass = team(TEAMS.Kanto);
+  customGrass[3] = { ...customGrass[3], ivs: { hp: 31, atk: 2, def: 31, spa: 30, spd: 31, spe: 31 }, moves: ['Thunderbolt', 'Hidden Power Grass', 'Thunder Wave', 'Brick Break'] };
+  assert.equal(checkTeam(customGrass), null);
+  assert.deepEqual(customGrass[3].ivs, { hp: 31, atk: 2, def: 31, spa: 30, spd: 31, spe: 31 });
+
+  const bad = team(TEAMS.Kanto);
+  const badIvs = { hp: 31, atk: 30, def: 31, spa: 30, spd: 31, spe: 30 };
+  bad[3] = { ...bad[3], ivs: { ...badIvs }, moves: ['Thunderbolt', 'Hidden Power Grass', 'Thunder Wave', 'Brick Break'] };
+  assert.ok(checkTeam(bad));
+  assert.deepEqual(bad[3].ivs, badIvs);
+});
