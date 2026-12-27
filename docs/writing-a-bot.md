@@ -271,7 +271,7 @@ The model sees only the text that you send. The time for an answer does not use 
 
 Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off when you use `cup.py`.
 
-To test prompts and size limits without a key, add `--mock-models` to `npm run check-bot` or `npm run play`.
+To test prompts and size limits without a key, add `--mock-models` to `python3 cup.py check`, `play` or `watch` (or `npm run`).
 
 [The rules](../RULES.md) give the size limits.
 

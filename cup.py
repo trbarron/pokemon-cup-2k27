@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Checks and plays Pokemon Cup bots. You need only Python 3.12 or later.
 
-  python3 cup.py check bots/MyBot.py [squad]          check a bot, as the cup does
+  python3 cup.py check bots/MyBot.py [squad] [--mock-models]
+                                                      check a bot, as the cup does
   python3 cup.py squad squads/mine.txt                check a squad
-  python3 cup.py play <bot> <squad> <bot> <squad> [games]
+  python3 cup.py play <bot> <squad> <bot> <squad> [pairs] [--mock-models]
                                                       play two bots; each game is played twice, with squads swapped
-  python3 cup.py watch <bot> <squad> <bot> <squad> [games]
+  python3 cup.py watch <bot> <squad> <bot> <squad> [pairs] [--mock-models]
                                                       play a few games and make watch.html, to see them in a browser
 
 A bot is a .py file or a house bot: random, maxdamage, heuristic or search.

@@ -16,7 +16,9 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: npm ci --ignore-scripts
+      - run: python3 -m pip install pytest
       - run: npm run docs
+      - run: pytest
       - run: npm test
   python-only:
     runs-on: ubuntu-latest
@@ -25,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 cup.py check bots/StarterStan.py
+      - run: python3 cup.py check bots/SweeperSue.py squads/sweeper.txt --mock-models
       - run: python3 cup.py squad squads/example.txt
   verify:
     runs-on: ubuntu-latest
