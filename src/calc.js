@@ -17,6 +17,11 @@ export const maxHp = mon => mon.maxhp ?? statsOf(mon).hp;
 const boost = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
 export const speedOf = (mon, view) => statsOf(mon).spe * boost(mon.boosts.spe ?? 0) * (mon.status === 'par' ? 0.25 : 1) *
   ((mon.ability === 'swiftswim' && view.weather === 'raindance') || (mon.ability === 'chlorophyll' && view.weather === 'sunnyday') ? 2 : 1);
+/** The lowest and highest Speed that an opposing Pokemon can have, for any EVs, IVs and nature. */
+export function speedRange(mon, view) {
+  const base = gen3.species.get(mon.species).baseStats.spe, factor = speedOf(mon, view) / statsOf(mon).spe;
+  return [Math.floor((2 * base + 5) * 0.9) * factor, Math.floor((2 * base + 99) * 1.1) * factor];
+}
 export const TYPE_ITEMS = {
   silkscarf: 'Normal', charcoal: 'Fire', mysticwater: 'Water', magnet: 'Electric', miracleseed: 'Grass', nevermeltice: 'Ice',
   blackbelt: 'Fighting', poisonbarb: 'Poison', softsand: 'Ground', sharpbeak: 'Flying', twistedspoon: 'Psychic', silverpowder: 'Bug',

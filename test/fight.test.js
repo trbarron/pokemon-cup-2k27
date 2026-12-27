@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as here from '../src/fight.js';
 import { sha256 } from '../src/browser/crypto.js';
-import { PRNG } from '../src/dex.js';
+import { PRNG, gen3 } from '../src/dex.js';
 
 const squads = i => { const r = new PRNG(`3,1,4,${i}`), a = here.SPECIES.slice(); r.shuffle(a); return [a.slice(0, 6), a.slice(6, 12)]; };
 /** Plays one battle with a person who chooses by counting. Returns everything that the person saw. */
@@ -41,6 +41,38 @@ test('a person does not see hidden data', async () => {
   await play(here, 'maxdamage', 3, q => {
     for (const p of q.foe) { assert.equal(p.hp, undefined); assert.equal(p.stats, undefined); if (q.phase === 'teampreview') assert.deepEqual([p.moves, p.item, p.brought], [[], null, null]); }
   });
+});
+test('the damage and speed estimates agree with what then happens', async () => {
+  const errors = [];
+  let orders = 0, threats = 0;
+  for (let i = 0; i < 40; i++) {
+    const [squad, botSquad] = squads(i);
+    let last = null, n = i;
+    await here.fight({ squad, bot: 'maxdamage', botSquad, seed: `4,3,2,${i}`, ask: async q => {
+      if (last) {
+        const moves = q.steps.filter(s => s.k === 'move'), at = q.steps.findIndex(s => s.k === 'move' && s.s === 0 && s.m === last.move.name);
+        const before = q.steps.slice(0, Math.max(0, at)), hit = q.steps[at + 1]?.k === 'say' ? null : q.steps[at + 1];
+        // Our move landed first and did not crit, and the foe that we aimed at was still there.
+        if (at >= 0 && hit?.k === 'hp' && hit.s === 1 && hit.hp > 0 && !hit.up && !before.some(s => s.s === 1 && s.k !== 'move')) errors.push(Math.abs(last.hp - hit.hp - last.move.damage));
+        const plain = m => gen3.moves.get(m.m).priority === 0;
+        if (last.faster && moves.length >= 2 && moves[0].s !== moves[1].s && plain(moves[0]) && plain(moves[1]) && !before.some(s => s.k === 'in')) { assert.equal(moves[0].s, last.faster === 'you' ? 0 : 1, JSON.stringify([last, moves])); orders++; }
+      }
+      last = null;
+      if (q.phase === 'teampreview') return squad.slice(0, 4);
+      const foe = q.foe.find(p => p.active), attacks = q.choices.filter(c => c.type === 'move' && c.damage !== null);
+      for (const c of q.choices) {
+        if (c.type === 'switch') { if (c.threat) { threats++; assert.ok(foe.moves.includes(c.threat.move)); } }
+        else if (c.effect === 0) assert.equal(c.damage, null);
+      }
+      if (q.phase !== 'move' || !attacks.length) return q.choices[n++ % q.choices.length].index;
+      const move = attacks[n++ % attacks.length];
+      last = { move, hp: foe.hpPct, faster: q.faster };
+      return move.index;
+    } });
+  }
+  errors.sort((a, b) => a - b);
+  assert.ok(errors.length > 80 && orders > 30 && threats > 80, `${errors.length} hits, ${orders} orders, ${threats} threats`);
+  assert.ok(errors[errors.length >> 1] <= 6, `half of the estimates are more than ${errors[errors.length >> 1]} points off`);
 });
 test('a person can stop a battle', async () => {
   const [squad, botSquad] = squads(1);
