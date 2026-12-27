@@ -135,6 +135,12 @@
   "doubleedge",
   "rockslide"
  ],
+ "Weezing": [
+  "sludgebomb",
+  "flamethrower",
+  "thunderbolt",
+  "shadowball"
+ ],
  "Kangaskhan": [
   "doubleedge",
   "earthquake",
@@ -349,12 +355,6 @@
   "eruption",
   "earthquake",
   "doubleedge",
-  "rockslide"
- ],
- "Vibrava": [
-  "earthquake",
-  "doubleedge",
-  "dragonbreath",
   "rockslide"
  ],
  "Altaria": [

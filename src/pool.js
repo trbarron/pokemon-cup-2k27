@@ -3,7 +3,7 @@ export const POOL = {
   1: [
     'Venusaur', 'Charizard', 'Blastoise', 'Pidgeot', 'Arbok', 'Raichu', 'Sandslash', 'Nidoqueen', 'Nidoking',
     'Clefable', 'Ninetales', 'Venomoth', 'Persian', 'Primeape', 'Arcanine', 'Poliwrath', 'Victreebel', 'Rapidash',
-    'Dewgong', 'Haunter', 'Hypno', 'Electrode', 'Hitmonlee', 'Kangaskhan', 'Mr. Mime', 'Scyther', 'Electabuzz',
+    'Dewgong', 'Haunter', 'Hypno', 'Electrode', 'Hitmonlee', 'Weezing', 'Kangaskhan', 'Mr. Mime', 'Scyther', 'Electabuzz',
     'Magmar', 'Pinsir', 'Lapras', 'Omastar', 'Kabutops',
   ],
   2: [
@@ -12,7 +12,7 @@ export const POOL = {
     'Elekid',
   ],
   3: [
-    'Shiftry', 'Vigoroth', 'Sableye', 'Aggron', 'Meditite', 'Plusle', 'Minun', 'Camerupt', 'Vibrava',
+    'Shiftry', 'Vigoroth', 'Sableye', 'Aggron', 'Meditite', 'Plusle', 'Minun', 'Camerupt',
     'Altaria', 'Banette', 'Absol', 'Metang',
   ],
 };
