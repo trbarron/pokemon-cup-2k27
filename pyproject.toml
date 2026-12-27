@@ -1,0 +1,28 @@
+[project]
+name = "pokemon-cup-2k27"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["test"]
+norecursedirs = ["mutants", ".mutation_agent_cache", "node_modules", "verify"]
+
+[tool.mutmut]
+on_dependency_change = "rerun"
+source_paths = ["python/pokemoncup.py", "python/sandbox.py"]
+also_copy = ["python/gamedata.json"]
+pytest_add_cli_args_test_selection = ["test/test_python_runtime.py"]
+
+[tool.mutation_agent]
+test_file = "test/test_python_runtime.py"
+base_branch = "main"
+
+[tool.uv.sources]
+mutation-agent = { git = "https://github.com/trbarron/mutation-agent.git", rev = "2d2e77b3d7a0663034fffcabe5fd4e453488c66a" }
+
+[dependency-groups]
+dev = [
+    "mutation-agent",
+]

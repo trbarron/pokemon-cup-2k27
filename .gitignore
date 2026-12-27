@@ -10,3 +10,7 @@ __pycache__/
 *.log
 .cup/
 watch.html
+mutants/
+.mutation_agent_cache/
+.venv/
+.pytest_cache/
