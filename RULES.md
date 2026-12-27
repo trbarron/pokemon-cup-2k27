@@ -74,3 +74,6 @@ A call can give no answer. This occurs if the model refuses, if a filter stops t
 The last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time.
 
 The organizer of the cup can also enter. The last day for the entry of the organizer is two weeks earlier: Sunday, January 31, 2027, at 23:59 Mountain Time. After that, the organizer cannot change it.
+
+- Before that date, the organizer publishes the SHA-256 hashes of the bot file and the squad file in this section.
+- After the cup, the organizer publishes the two files. Then each person can make sure that the hashes agree.
