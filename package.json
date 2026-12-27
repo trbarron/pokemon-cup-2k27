@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "pool": "node scripts/build-pool.js",
     "squad": "node scripts/check-squad.js",
     "play": "node scripts/play.js",
