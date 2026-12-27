@@ -1,6 +1,6 @@
 // Regenerates docs/species-pool.md and data/scout.json (the public guess used for unseen moves).
 import { writeFileSync } from 'node:fs';
-import { gen3, TeamValidator } from '../src/dex.js';
+import { Dex, gen3, TeamValidator } from '../src/dex.js';
 import { SPECIES } from '../src/pool.js';
 import { SETS } from '../src/sets.js';
 import { TYPE_ITEMS } from '../src/calc.js';
@@ -31,10 +31,11 @@ const learnset = Object.fromEntries(SPECIES.map(n => {
   const x = gen3.species.get(n);
   return [n, gen3.moves.all().filter(m => m.gen <= 3 && !m.isNonstandard && learns(x, m)).map(m => m.id)];
 }));
-const ids = [...new Set([...Object.values(learnset).flat(), 'struggle'])].sort();
+const typed = gen3.moves.all().filter(m => /^Hidden Power ./.test(m.name)).map(m => Dex.toID(m.name)); // a bot sees the type of its own Hidden Power
+const ids = [...new Set([...Object.values(learnset).flat(), ...typed, 'struggle'])].sort();
 const line = o => Object.entries(o).map(([k, val]) => `${JSON.stringify(k)}: ${JSON.stringify(val)}`).join(',\n');
 const moves = Object.fromEntries(ids.map(id => { const m = gen3.moves.get(id); return [id, { name: m.name, type: m.type, category: m.category,
-  power: id === 'return' || id === 'frustration' ? 102 : m.basePower, accuracy: m.accuracy === true ? 1 : m.accuracy / 100, priority: m.priority, pp: m.pp, description: m.shortDesc, ...(m.damage === 'level' && { fixed: true }), ...(m.selfdestruct && { self_destruct: true }),
+  power: id === 'return' || id === 'frustration' ? 102 : m.basePower, accuracy: m.accuracy === true ? 1 : m.accuracy / 100, priority: m.priority, pp: m.pp, description: m.shortDesc || 'The IVs of the user set the type and the power.', ...(m.damage === 'level' && { fixed: true }), ...(m.selfdestruct && { self_destruct: true }),
   ...(id === 'bellydrum' ? { boosts: { atk: 12 } } : m.category === 'Status' && m.target === 'self' && m.boosts && { boosts: m.boosts }), ...(m.category === 'Status' && m.target !== 'self' && m.status && { status: m.status }), ...((m.heal || ['rest', 'wish', 'moonlight', 'morningsun', 'synthesis'].includes(id)) && m.category === 'Status' && { heals: true }) }]; }));
 const species = Object.fromEntries(SPECIES.map(n => { const x = gen3.species.get(n); return [n, { types: x.types, base_stats: x.baseStats, abilities: Object.values(x.abilities), moves: learnset[n] }]; }));
 const TYPES = gen3.types.all().filter(t => !t.isNonstandard && t.name !== '???' && t.name !== 'Fairy' && t.name !== 'Stellar').map(t => t.name);

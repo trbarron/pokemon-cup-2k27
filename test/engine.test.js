@@ -6,6 +6,7 @@ import random from '../bots/random.js';
 import heuristic from '../bots/heuristic.js';
 import maxdamage from '../bots/maxdamage.js';
 import search from '../bots/search.js';
+import { damage } from '../src/calc.js';
 
 const teams = () => [team(TEAMS.Kanto), team(TEAMS.Power)];
 /** Records what side 0 sees while playing a fixed policy. */
@@ -94,4 +95,41 @@ test('nicknames do not affect a match', async () => {
   const run = t => playMatch({ seed: '8,1,8,1', teams: [t, b], bots: [heuristic, heuristic], keepLog: true });
   const clean = r => r.log.filter(l => !l.startsWith('|t:|'));
   assert.deepEqual(clean(await run(a)), clean(await run(a.map((s, i) => ({ ...s, name: `Nick ${i}` })))));
+});
+const withHiddenPower = type => {
+  const [lead, ...rest] = team(['Electabuzz', 'Nidoking', 'Arcanine', 'Lapras', 'Hypno', 'Scyther']);
+  return [{ ...lead, moves: [`Hidden Power ${type}`, 'Thunderbolt', 'Ice Punch', 'Cross Chop'] }, ...rest];
+};
+test('a bot sees the type of its own Hidden Power, and the choice works', async () => {
+  const seen = [], used = [];
+  const own = { name: 'own', decide(view) {
+    const me = view.mine.find(p => p.active);
+    if (view.phase !== 'move' || me?.species !== 'Electabuzz') return 0;
+    seen.push(me.moves[0].id, view.legal[0].move);
+    used.push(damage(me, view.foe.find(p => p.active), view.legal[0].move, view));
+    return 0;
+  } };
+  const r = await playMatch({ seed: '9,9,9,9', teams: [withHiddenPower('Grass'), team(['Quagsire', 'Lapras', 'Hypno', 'Scyther', 'Arcanine', 'Pinsir'])], bots: [own, { name: 'first', decide: () => 0 }], keepLog: true });
+  assert.ok(seen.length && seen.every(id => id === 'hiddenpowergrass'), seen.join());
+  assert.ok(used[0] > 0.5, `${used[0]} against Quagsire`);
+  assert.equal(r.stats[0].invalid + r.stats[0].errors, 0);
+  assert.ok(r.log.some(l => l.startsWith('|-supereffective|p2a: Quagsire')));
+});
+test('the type of an opposing Hidden Power stays hidden from the view, the fallback and the sandbox', async () => {
+  const probe = (view, { sandbox, foeFallback }) => {
+    if (view.phase !== 'move') return null;
+    const box = sandbox();
+    const hit = box.step(view.legal[0].choice, box.foeView.legal[0].choice, '5,6,7,8');
+    return { view, fallback: foeFallback(), foe: box.foeView, hit };
+  };
+  // Clefable uses Calm Mind and takes the same damage from the two types, so only a leak can make a difference.
+  const run = async type => {
+    const seen = [], spy = { name: 'spy', decide(view, ctx) { if (seen.length < 3) { const s = probe(view, ctx); if (s) seen.push(s); } return 0; } };
+    await playMatch({ seed: '9,9,9,9', maxTurns: 4, teams: [team(['Clefable', 'Lapras', 'Hypno', 'Scyther', 'Arcanine', 'Pinsir']), withHiddenPower(type)], bots: [spy, { name: 'first', decide: () => 0 }] });
+    return JSON.parse(JSON.stringify(seen));
+  };
+  const water = await run('Water'), psychic = await run('Psychic');
+  assert.deepEqual(water[1].view.foe.find(p => p.active).moves, ['hiddenpower']);
+  assert.equal(water[1].fallback.move, 'hiddenpower');
+  assert.deepEqual(water, psychic);
 });
