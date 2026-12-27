@@ -4,16 +4,12 @@ Pokémon Cup 2k27 is a tournament for bots. The bots play Gen 3 single battles. 
 
 This repository has the rules, the match engine, the organizer, the house bots and the trial results. The last day for entries is February 14, 2027.
 
-- [Poster](docs/infographic.png) ([web version](docs/infographic.html))
-- [Rules](RULES.md)
-- [Species pool and default sets](docs/species-pool.md)
-- [Roster page](docs/roster.html), for a phone
-- [How to write a bot](docs/writing-a-bot.md)
-- [How to run a cup](docs/running-a-cup.md)
-- [Trial results](docs/trials.md)
-- [How we verify the organizer](verify/README.md)
-- [Work list](TODO.md)
-- [Writing style](docs/style.md)
+| To do this | Read |
+|---|---|
+| Enter the cup | [Poster](docs/infographic.png), [rules](RULES.md), [species pool](docs/species-pool.md), [how to write a bot](docs/writing-a-bot.md) |
+| Run a cup | [How to run a cup](docs/running-a-cup.md) |
+| Change this repository | [Work list](TODO.md), [writing style](docs/style.md), [how we verify the organizer](verify/README.md) |
+| See the test results | [Trial results](docs/trials.md) |
 
 ## Write a bot
 

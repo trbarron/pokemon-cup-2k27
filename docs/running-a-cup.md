@@ -2,6 +2,33 @@
 
 A cup is a folder with a `cup.json` file.
 
+## From entries to winner
+
+Do these steps in sequence. The sections below give the details.
+
+1. Pull this repository. Do not change the code again until the cup is complete.
+2. In the website repository, get the entries. You must have `REDIS_URL` in the `.env` file there. This makes the cup folder:
+
+   ```sh
+   npm run pokemon:queue -- pull ~/cups/2k27
+   ```
+
+3. In this repository, check the cup. Tell each author about a problem with their entry:
+
+   ```sh
+   npm run cup -- check ~/cups/2k27
+   ```
+
+4. Add `models` to `cup.json`, and set `OPENROUTER_API_KEY`.
+5. Play the cup with `run`.
+6. Check the results with `audit`.
+7. If the organizer tells you to, use `playoff`.
+8. Make the page for the stream with `show`.
+
+Keep the cup folder out of this repository. It contains the entries.
+
+## Try the example
+
 You must have Docker if an entry has a Python bot. The organizer downloads a Python image the first time.
 
 1. Copy the [`cups/example`](../cups/example/cup.json) folder.
@@ -100,6 +127,15 @@ The file needs no network. You can also send it to other people.
 | `models` | Remove this field to stop model calls. Use `{ "maxSpendUsd": 50 }` to permit them |
 
 The organizer calculates the maximum possible cost before it starts. If the cost can be more than `maxSpendUsd`, the organizer does not start.
+
+These are the maximum costs with 10 games for each pairing:
+
+| Entries | Games | Maximum cost |
+|---|---|---|
+| 8 | 280 | $34 |
+| 12 | 660 | $81 |
+| 20 | 1,900 | $232 |
+| 40 | 7,800 | $952 |
 
 ## Model calls
 

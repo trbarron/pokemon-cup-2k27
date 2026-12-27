@@ -21,22 +21,42 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 **Tyler decides** means that the item needs an answer from Tyler. Do not guess the answer.
 
-## Before we accept entries
+## Before we announce the cup
 
 ### 2. Test the model calls with the real services
 - **Status:** open. This item needs an OpenRouter key from Tyler.
 - **Reason:** The tests use replacements for the services. We did not make a real call.
 - **Work:** Write a bot that uses all nine calls and all three companies. Play about 10 games. Measure the cost, the time for each answer and the number of empty answers. An answer is empty when the thinking uses all the output tokens.
-- **Files:** `src/models.js`, `RULES.md`
-- **Complete when:** The limits and the `effort` setting are correct for each model, and `RULES.md` gives the measured cost.
+- **Files:** `src/models.js`, `RULES.md`, `docs/running-a-cup.md`
+- **Complete when:** The limits and the `effort` setting are correct for each model, and the documents give the measured cost.
+
+### 13. Set the budget for model calls
+- **Status:** open. **Tyler decides** after item 2.
+- **Reason:** The cost increases quickly with the number of entries. Refer to the table in `docs/running-a-cup.md`.
+- **Work:** Select the maximum cost. If it is too low for 40 entries, change the number of entries, games or calls.
+- **Files:** `RULES.md`, `docs/running-a-cup.md`, `src/models.js`
 
 ### 4. Turn on the alerts for the entry form
 - **Status:** in progress: Claude (with Tyler), 2026-12-26. The form is live. The alerts are not.
-- **Work that remains:** Tyler runs `scripts/setup-pokemon-cup-mail.sh` in the website repository, and then we deploy the website again. Then send a test entry and make sure that the alert arrives.
-
-## Improvements
+- **Work that remains:** Tyler runs `scripts/setup-pokemon-cup-mail.sh` in the website repository, and then we deploy the website again. Then send a test entry and make sure that the alert arrives. Remove the test entry.
 
 ### 8. Write an example bot with notes and model calls
 - **Status:** open. Complete item 2 first.
 - **Files:** `docs/writing-a-bot.md`, new file in `bots/`
 - **Complete when:** `check-bot` accepts the bot with model calls on and off.
+
+### 14. Freeze the rules and announce the cup
+- **Status:** open. Complete items 2, 13, 4 and 8 first. **Tyler decides** the date.
+- **Work:** Link the page from the homepage of the website. After this, change the rules only to correct an error.
+
+## Before the cup starts
+
+### 15. Rehearse the cup again
+- **Status:** open. Complete item 2 first.
+- **Reason:** The last rehearsal was before the clock for each game, `pick` and the new crash rule. It did not use models.
+- **Work:** Send 8 test entries through the form. Do all the steps in `docs/running-a-cup.md` with model calls on. Include a crash, an empty clock and a playoff. Measure the time for `run` and `show`.
+- **Files:** `docs/running-a-cup.md`
+
+### 16. Give credit for the sprites
+- **Status:** open. This item needs the Reddit link from Tyler.
+- **Files:** `README.md`
