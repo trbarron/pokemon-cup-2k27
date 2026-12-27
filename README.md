@@ -66,6 +66,7 @@ The house bots do not use models. The same view always gives the same decision.
 | `src/engine.js` | Match engine, views, legal choices and simulator |
 | `src/organizer.js`, `src/cup-player.js`, `scripts/cup.js` | Schedule, results file, standings and the `cup` command |
 | `src/show/` | Makes the page that plays a cup |
+| `src/fight.js`, `src/browser/` | A person against a house bot, on the website. `node scripts/build-browser.js <file>` makes the file for the website |
 | `src/models.js` | Model calls, limits and saved answers |
 | `cup.py` | Commands for people who write bots |
 | `src/history.js` | The public events of a game |

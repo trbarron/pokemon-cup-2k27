@@ -1,12 +1,12 @@
 // Runs one match. Bots only ever see buildView() output and a sandbox built from it plus public guesses.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { Battle, Dex, Teams, Pokemon, PRNG, gen3 } from './dex.js';
 import { FORMAT, PICK } from './pool.js';
 import { History } from './history.js';
+import scout from '../data/scout.json' with { type: 'json' };
 
 const format = Dex.formats.get(FORMAT, true);
-export const SCOUT = JSON.parse(readFileSync(new URL('../data/scout.json', import.meta.url)));
+export const SCOUT = scout;
 export const MAX_TURNS = 100;
 const SIDES = ['p1', 'p2'];
 const seedOf = rng => [0, 0, 0, 0].map(() => rng.random(0x10000)).join(',');
@@ -242,7 +242,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
       try {
         if (view.legal.length > 1) {
           const rng = rngFor(view);
-          index = await bots[me].decide(view, { rng, history: () => history.for(me), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
+          index = await bots[me].decide(view, { rng, history: () => history.for(me), log: () => battle.log.slice(), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
         }
       } catch (err) {
         if (err?.fatal) throw Object.assign(err, err.crashed && { side: me }); // an outage or a crash: abandon the match, and play it again
