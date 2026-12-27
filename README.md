@@ -85,6 +85,6 @@ The code and the documents have the [MIT licence](LICENSE). The licence does not
 
 - `assets/sprites/` contains Nintendo art from Pokémon Showdown. The poster, the roster page and the show also use this art.
   - The Gen 1 sprites are from Red and Blue.
-  - The Gen 2 and Gen 3 sprites are fan art in the Gen 1 style, from a post in the Pokémon community on Reddit. We do not know the name of the artist. If you know it, open an issue, and we will add the credit.
+  - The Gen 2 and Gen 3 sprites are fan art in the Gen 1 style by [u/SharkGuy01](https://www.reddit.com/u/SharkGuy01) on Reddit.
   - `scripts/build-sprites.py` puts all of them in the same format.
 - `assets/fonts/` contains the Inter font. It has its own licence in that folder.

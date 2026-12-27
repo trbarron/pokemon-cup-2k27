@@ -27,10 +27,11 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 ## Cup score
 
-- Each entry plays each other entry the same number of times. Each pairing plays 10 games. Each entry is side 0 in five of them.
+- We select the format and the number of games after the last day for entries. They depend on the number of entries.
+- In each pairing, each entry is side 0 in half of the games.
 - Your bot always uses your squad.
 - A win is one point. A tie is half a point.
-- The entry with the highest win rate wins the cup.
+- If all the entries play each other, the entry with the highest win rate wins the cup.
 - If entries are equal in first place, the games between them decide the winner.
 - If they are still equal, they play 10 more games.
 

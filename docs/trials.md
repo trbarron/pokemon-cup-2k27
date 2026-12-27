@@ -5,7 +5,6 @@
 **Decisions:**
 
 - The cup uses single battles. Each bot brings six Pokémon and picks four.
-- Each pairing plays 10 games.
 - There are no bans.
 
 ## Bots

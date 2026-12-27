@@ -30,12 +30,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Files:** `src/models.js`, `RULES.md`, `docs/running-a-cup.md`
 - **Complete when:** The limits and the `effort` setting are correct for each model, and the documents give the measured cost.
 
-### 13. Set the budget for model calls
-- **Status:** open. **Tyler decides** after item 2.
-- **Reason:** The cost increases quickly with the number of entries. Refer to the table in `docs/running-a-cup.md`.
-- **Work:** Select the maximum cost. If it is too low for 40 entries, change the number of entries, games or calls.
-- **Files:** `RULES.md`, `docs/running-a-cup.md`, `src/models.js`
-
 ### 4. Turn on the alerts for the entry form
 - **Status:** in progress: Claude (with Tyler), 2026-12-26. The form is live. The alerts are not.
 - **Work that remains:** Tyler runs `scripts/setup-pokemon-cup-mail.sh` in the website repository, and then we deploy the website again. Then send a test entry and make sure that the alert arrives. Remove the test entry.
@@ -46,7 +40,7 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Complete when:** `check-bot` accepts the bot with model calls on and off.
 
 ### 14. Freeze the rules and announce the cup
-- **Status:** open. Complete items 2, 13, 4 and 8 first. **Tyler decides** the date.
+- **Status:** open. Complete items 2, 4 and 8 first. **Tyler decides** the date.
 - **Work:** Link the page from the homepage of the website. After this, change the rules only to correct an error.
 
 ## Before the cup starts
@@ -57,6 +51,7 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 - **Work:** Send 8 test entries through the form. Do all the steps in `docs/running-a-cup.md` with model calls on. Include a crash, an empty clock and a playoff. Measure the time for `run` and `show`.
 - **Files:** `docs/running-a-cup.md`
 
-### 16. Give credit for the sprites
-- **Status:** open. This item needs the Reddit link from Tyler.
-- **Files:** `README.md`
+### 13. Select the format
+- **Status:** open. **Tyler decides** after the last day for entries.
+- **Work:** Select the format, the number of games and `maxSpendUsd` for the number of entries. The table in `docs/running-a-cup.md` gives the maximum cost. The number of model calls in each game does not change, because the bots use it.
+- **Files:** `RULES.md`, `cup.json`
