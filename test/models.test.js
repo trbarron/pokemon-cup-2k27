@@ -10,7 +10,7 @@ import { TEAMS, team } from '../src/sets.js';
 import random from '../bots/random.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'cup-models-'));
-const bot = async (name, body, options) => { const p = join(dir, `${name}.py`); writeFileSync(p, `import pokemoncup as cup\nclass ${name}:\n    notes = []\n    def move(player, g):\n${body.split('\n').map(l => `        ${l}`).join('\n')}\n`); return pythonBot(p, options); };
+const bot = async (name, body, options) => { const p = join(dir, `${name}.py`); writeFileSync(p, `import pokemoncup as cup\nclass ${name}:\n    notes = []\n    def pick(player, g): return ${name}.move(player, g)\n    def move(player, g):\n${body.split('\n').map(l => `        ${l}`).join('\n')}\n`); return pythonBot(p, options); };
 const play = (b, models, extra = {}) => playMatch({ seed: '3,3,3,3', teams: [team(TEAMS.Kanto), team(TEAMS.Power)], bots: [b, random], models: [models], ...extra });
 const fake = (delay = 0) => async r => { if (delay) await new Promise(ok => setTimeout(ok, delay)); return { answer: r.kind === 'jev' ? { index: r.options.length - 1, confidence: 0.7 } : `${r.kind}:${r.prompt}`, tokens: [10, 5], usd: 0.001 }; };
 const clean = r => r.log.filter(l => !l.startsWith('|t:|')).join('\n');

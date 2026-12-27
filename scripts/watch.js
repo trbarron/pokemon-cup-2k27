@@ -9,11 +9,12 @@ import { buildShow } from '../src/show/build.js';
 const [a, sa, b, sb, pairs = '2'] = process.argv.slice(2);
 if (!sb) { console.error('usage: watch <bot> <squad> <bot> <squad> [games]'); process.exit(1); }
 const bots = await Promise.all([a, b].map(x => loadBot(x, { output: 'inherit' })));
+const stop = err => { console.error(err.message); process.exit(1); };
 const names = bots.map((x, i) => i && x.name === bots[0].name ? `${x.name} 2` : x.name), squads = [loadSquad(sa), loadSquad(sb)];
 const cup = { name: `${names[0]} v ${names[1]}`, entries: names.map((name, i) => ({ name, author: basename([sa, sb][i], '.txt'), squad: squads[i] })) };
 const games = schedule(2, 2 * Number(pairs)), played = new Map();
 for (const g of games) {
-  const result = await playMatch({ seed: `61,62,${g.id.split('-')[2]},1`, teams: g.sides.map(e => squads[e]), bots: g.sides.map(e => bots[e]), keepLog: true });
+  const result = await playMatch({ seed: `61,62,${g.id.split('-')[2]},1`, teams: g.sides.map(e => squads[e]), bots: g.sides.map(e => bots[e]), keepLog: true }).catch(stop);
   const record = { id: g.id, winner: result.winner < 0 ? null : result.winner, turns: result.turns, capped: result.capped, picked: result.picked, bad: result.stats.map(s => s.errors + s.invalid), timeouts: result.stats.map(s => s.timeouts) };
   played.set(g.id, { result, record });
   console.log(`Game ${played.size}: ${record.winner === null ? 'tie' : `${names[g.sides[record.winner]]} won`} in ${result.turns} turns`);

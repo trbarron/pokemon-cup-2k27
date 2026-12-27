@@ -14,9 +14,10 @@ const problems = checkTeam(squad);
 if (problems) fail(`squad: ${problems.join('; ')}`);
 const bot = await pythonBot(path).catch(err => fail(err.message));
 console.log(`ok    ${bot.name} loads`);
+if (!/\bdef\s+pick\b/.test(readFileSync(path, 'utf8'))) console.log('note  there is no pick() method, so the first four Pokémon in the squad are always picked');
 
 const foe = await loadBot('heuristic');
-const run = i => playMatch({ seed: `31,41,59,${i}`, teams: [squad, team(Object.values(TEAMS)[i % 4])], bots: [bot, foe], keepLog: true });
+const run = i => playMatch({ seed: `31,41,59,${i}`, teams: [squad, team(Object.values(TEAMS)[i % 4])], bots: [bot, foe], keepLog: true }).catch(err => fail(err.message));
 const games = await Promise.all([0, 1, 2, 3].map(run));
 const mine = games.map(g => g.stats[0]);
 const bad = mine.find(s => s.errors || s.invalid);

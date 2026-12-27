@@ -55,7 +55,8 @@ test('a tie for first place goes to a playoff between only the tied entries', as
   assert.equal(r.code, 0, r.out); assert.match(r.out, /10 of 10 games/);
   const p = loadCup(join(d, 'playoff'));
   assert.deepEqual(p.entries.map(e => e.name), ['Twin1', 'Twin2']); assert.equal(p.gamesPerPairing, 10); assert.ok(p.entries[0].bot.includes('playoff'));
-  assert.equal((await cli('playoff', d).done).code, 0); // again: nothing left to play
+  const more = await cli('playoff', d).done;
+  assert.equal(more.code, 0, more.out); // again: nothing left to play
 });
 test('bad settings are all reported together', () => {
   const d = cupDir({ gamesPerPairing: 3, models: {}, entries: [entry('x'), entry('Same', '../../etc/passwd'), entry('same', 'random', 'Nowhere')] });
@@ -102,4 +103,26 @@ test('a cup with models needs headroom, records calls, and replays them for free
   assert.equal(first.record.calls[0].length, 5); assert.equal(live, 5);
   const again = await (await cupPlayer(cup, { provider }))(game, { recorded: first.record });
   assert.equal(live, 5); assert.deepEqual(again.record.picked, first.record.picked); assert.equal(again.record.turns, first.record.turns);
+});
+test('a crash replays the game on the same dice and the same model answers, and the third one loses it', async () => {
+  // Sending far too much data at once kills the bot's process.
+  const bomb = 'cup.ask_large("x" * 2_000_000)', code = (name, body) => `import pokemoncup as cup\nclass ${name}:\n    def move(self, g):\n        ${body}\n        return g.legal_actions[a[0]] if a else g.legal_actions[0]\n`;
+  const d = cupDir({ models: { maxSpendUsd: 9 } }), cup = loadCup(d), game = schedule(3, 2)[0], ask = 'a = cup.ask_jev(str(g.turn), [str(x) for x in g.legal_actions]) if len(g.legal_actions) > 1 else None';
+  const use = (i, name, body) => { const p = join(d, `${name}.py`); writeFileSync(p, code(name, body)); cup.entries[i].bot = p; };
+  let live = 0;
+  const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0], usd: 0.001 }; };
+  use(0, 'Asks', ask); use(1, 'Bombs', `${ask}\n        if g.turn == 3: ${bomb}`);
+  const lost = await (await cupPlayer(cup, { provider }))(game);
+  assert.deepEqual([lost.record.winner, lost.record.forfeit, lost.record.crashes], [0, 1, [0, 3]]); assert.match(lost.error, /Bombs crashed: it sent too much data/);
+  assert.ok(live >= 4 && live <= 8, `${live} calls: the earlier answers are used again`);
+  assert.deepEqual((await (await cupPlayer(cup))(game, { recorded: lost.record })).record, lost.record);
+  const row = standings(['Ann1', 'Bob1', 'Cat1'], [game], new Map([[game.id, lost.record]])).rows.find(r => r.name === 'Bob1');
+  assert.deepEqual([row.losses, row.crashes], [1, 3]);
+  // One crash that does not come back, such as a computer problem, changes nothing.
+  use(1, 'Calm', ask);
+  const calm = await (await cupPlayer(cup, { provider }))(game);
+  let calls = 0;
+  const shaky = await (await cupPlayer(cup, { provider: async r => { if (++calls === 7) throw Object.assign(new Error('gone'), { fatal: true, crashed: true }); return provider(r); } }))(game);
+  assert.equal(shaky.record.crashes[0] + shaky.record.crashes[1], 1); assert.equal(shaky.record.forfeit, null);
+  assert.deepEqual([shaky.record.winner, shaky.record.turns, shaky.record.picked], [calm.record.winner, calm.record.turns, calm.record.picked]);
 });

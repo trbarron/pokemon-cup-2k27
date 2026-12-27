@@ -39,7 +39,8 @@ export function planShow(games, entries, records, { featured = 2 } = {}) {
   for (const g of games) g.sides.forEach((e, side) => { total[e] += points(g, side); });
   const top = Math.max(...total);
   const appeal = g => { const r = records.get(g.id); return (total[g.sides[0]] + total[g.sides[1]]) / top - 0.5 * Math.abs(r.left[0] - r.left[1]) + Math.min(r.turns, 20) / 20; };
-  const full = new Set(rounds.flatMap(r => r.toSorted((a, b) => appeal(b) - appeal(a)).slice(0, featured).map(g => g.id)));
-  full.add(rounds.at(-1).at(-1).id);
+  const fought = g => (records.get(g.id).forfeit ?? null) === null; // a game lost by crashing has no battle
+  const full = new Set(rounds.flatMap(r => r.filter(fought).toSorted((a, b) => appeal(b) - appeal(a)).slice(0, featured).map(g => g.id)));
+  if (fought(rounds.at(-1).at(-1))) full.add(rounds.at(-1).at(-1).id);
   return rounds.map(r => r.map(g => ({ ...g, full: full.has(g.id) })));
 }

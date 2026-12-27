@@ -29,18 +29,6 @@ class SweeperSue:
     def __init__(self):
         self.sweeper = None  # the species, chosen at team preview
 
-    def move(self, g):
-        if g.phase == "teampreview":
-            return self.pick(g)
-
-        def value(action):
-            kind, i = action
-            if kind == cup.SWITCH:
-                return self.switch_value(g, g.team[i])
-            return self.move_value(g, i)
-
-        return max(g.legal_actions, key=value)
-
     def pick(self, g):
         def matchup(mon):
             return sum(min(1, cup.best_damage(mon, foe)) - min(1, cup.best_damage(foe, mon)) for foe in g.foe_team)
@@ -48,10 +36,19 @@ class SweeperSue:
         order = sorted(range(len(g.team)), key=lambda i: -matchup(g.team[i]))
         sweepers = [i for i in order if setup_move(g.team[i]) is not None]
         if not sweepers:
-            return [cup.PICK_TEAM, *order[:4]]
+            return order[:4]
         self.sweeper = g.team[sweepers[0]].species
         others = [i for i in order if i != sweepers[0]]
-        return [cup.PICK_TEAM, *others[:3], sweepers[0]]  # the sweeper does not lead
+        return [*others[:3], sweepers[0]]  # the sweeper does not lead
+
+    def move(self, g):
+        def value(action):
+            kind, i = action
+            if kind == cup.SWITCH:
+                return self.switch_value(g, g.team[i])
+            return self.move_value(g, i)
+
+        return max(g.legal_actions, key=value)
 
     def move_value(self, g, i):
         me, foe, move = g.active, g.foe_active, g.active.moves[i]

@@ -82,6 +82,16 @@ export function buildView(battle, me, reveals, foeRoster) {
   return view;
 }
 
+/**
+ * What the engine plays for the foe if its bot fails now, as far as this side can know: null when the foe has
+ * nothing to choose, or when it is a move or a Pokemon that the battle has not shown.
+ */
+export function foeFallback(battle, me, view) {
+  const first = legalChoices(battle.sides[1 - me])[0], seen = name => view.foe.find(p => p.species === name);
+  if (first?.type === 'move') return view.foe.find(p => p.active)?.moves.includes(first.move) ? first : null;
+  return first?.type === 'switch' && !seen(first.species)?.brought ? null : first ?? null;
+}
+
 /** Lists every legal choice as { choice, type, ... }. */
 export function legalChoices(side) {
   const req = side.activeRequest;
@@ -232,10 +242,10 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
       try {
         if (view.legal.length > 1) {
           const rng = rngFor(view);
-          index = await bots[me].decide(view, { rng, history: () => history.for(me), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
+          index = await bots[me].decide(view, { rng, history: () => history.for(me), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
         }
       } catch (err) {
-        if (err?.fatal) throw err; // an outage, not the bot's fault: abandon the match
+        if (err?.fatal) throw Object.assign(err, err.crashed && { side: me }); // an outage or a crash: abandon the match, and play it again
         failed = true; stats[me].errors++; if (err?.timeout) stats[me].timeouts++; stats[me].lastError = String(err?.stack ?? err); }
       const ms = performance.now() - t;
       stats[me].ms += ms;

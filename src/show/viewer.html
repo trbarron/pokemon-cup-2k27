@@ -239,7 +239,7 @@ async function card(g, mine) {
   for (const h of halves) fit(h.children[0], 2.5);
   await wait(900, mine);
   if (g.winner !== null) halves[1 - g.winner].className = 'lost';
-  $('#card p').textContent = g.winner === null ? 'Tie' : `${show.entries[g.sides[g.winner]].name} wins, ${g.left[g.winner]} to ${g.left[1 - g.winner]}, in ${g.turns} turns`;
+  $('#card p').textContent = g.winner === null ? 'Tie' : g.forfeit !== null ? `${show.entries[g.sides[g.winner]].name} wins. ${show.entries[g.sides[g.forfeit]].name} crashed three times` : `${show.entries[g.sides[g.winner]].name} wins, ${g.left[g.winner]} to ${g.left[1 - g.winner]}, in ${g.turns} turns`;
 }
 function board(title, rows) {
   $('#board h2').textContent = title;

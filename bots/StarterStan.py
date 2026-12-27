@@ -4,17 +4,17 @@ import pokemoncup as cup
 
 
 class StarterStan:
-    def move(self, g):
-        if g.phase == "teampreview":
-            # Pick the four with the best average matchup, best one first.
-            def matchup(mon):
-                return sum(
-                    min(1, cup.best_damage(mon, foe)) - min(1, cup.best_damage(foe, mon))
-                    for foe in g.foe_team
-                )
-            order = sorted(range(len(g.team)), key=lambda i: -matchup(g.team[i]))
-            return [cup.PICK_TEAM, *order[:4]]
+    def pick(self, g):
+        # Pick the four with the best average matchup, best one first.
+        def matchup(mon):
+            return sum(
+                min(1, cup.best_damage(mon, foe)) - min(1, cup.best_damage(foe, mon))
+                for foe in g.foe_team
+            )
+        order = sorted(range(len(g.team)), key=lambda i: -matchup(g.team[i]))
+        return order[:4]
 
+    def move(self, g):
         def value(action):
             kind, i = action
             if kind == cup.SWITCH:

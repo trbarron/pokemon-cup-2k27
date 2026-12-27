@@ -40,6 +40,7 @@ In stage 2, bots fail at random and workers stop at random. The organizer also s
 - **Hidden data.** `test/engine.test.js` checks the data that each side can see.
 - **HP at the turn limit.** If the two sides have the same number of Pokémon, the specification permits any result.
 - **Python and models.** `test/python.test.js` and `test/models.test.js` check these parts.
+- **Crashes.** The specification does not include the replay after a crash. `test/organizer.test.js` checks it.
 - **Two organizers.** The specification has only one organizer. A lock file stops a second one. `test/organizer.test.js` checks the lock.
 - **Size.** The model check uses a maximum of three entries.
 

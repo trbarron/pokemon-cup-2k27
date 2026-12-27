@@ -268,11 +268,14 @@ def load_bot_class(code, class_name):
     return cls
 
 
-def _sanitize_action(result):
+def _sanitize_action(result, picking=False):
     """Materialize a plain list of exact ints while still under the move timer,
     preventing hostile __index__/__len__ objects or huge lists from escaping."""
-    if type(result) not in (list, tuple) or not (2 <= len(result) <= 5) or not all(type(x) is int for x in result):
-        raise ValueError("move() must return a list of ints from g.legal_actions, such as [0, 1]")
+    if picking and type(result) in (list, tuple) and len(result) == 4:
+        result = [2, *result]
+    if type(result) not in (list, tuple) or not (len(result) == 5 if picking else 2 <= len(result) <= 5) or not all(type(x) is int for x in result):
+        raise ValueError("pick() must return four indexes of g.team, such as [0, 1, 2, 3]" if picking
+                         else "move() must return a list of ints from g.legal_actions, such as [0, 1]")
     return list(result)
 
 
@@ -287,16 +290,25 @@ class TimedBot:
     """
 
     def __init__(self, cls, clock_s=25.0):
-        names = list(inspect.signature(cls.move).parameters)
-        bound = names[:1] == ["self"] or len(names) == 3
+        self._wants_player, bound = {}, False
+        for name in ("pick", "move"):
+            method = getattr(cls, name, None)
+            if method is None:
+                continue  # without pick(), the engine's first choice is used
+            names = list(inspect.signature(method).parameters)
+            bound = names[:1] == ["self"] or len(names) == 3
+            self._wants_player[name] = len(names) - bound == 2
+            if len(names) - bound not in (1, 2):
+                raise ValueError(f"{name}() must be {name}(self, g)")
         self._target = cls() if bound else cls
-        self._wants_player = len(names) - bound == 2
-        if len(names) - bound not in (1, 2):
-            raise ValueError("move() must be move(self, g)")
         self.clock = clock_s  # seconds left; worker.py stops it during model calls
         self.timeouts = 0
 
     def move(self, player, g):
+        """Asks the bot for one decision: pick() before the battle, and move() during it."""
+        name = "pick" if g.phase == "teampreview" else "move"
+        if name not in self._wants_player:
+            return g.fallback
         if self.clock <= 0:
             self.timeouts += 1
             raise RuntimeError("out of time")
@@ -312,10 +324,11 @@ class TimedBot:
         # eat a single-shot alarm and keep running indefinitely.
         signal.setitimer(signal.ITIMER_REAL, self.clock, 0.05)
         try:
-            result = self._target.move(player, g) if self._wants_player else self._target.move(g)
+            ask = getattr(self._target, name)
+            result = ask(player, g) if self._wants_player[name] else ask(g)
             if timed_out:
                 raise MoveTimeout()
-            return _sanitize_action(result)
+            return _sanitize_action(result, picking=name == "pick")
         except MoveTimeout:
             self.timeouts += 1
             raise RuntimeError("out of time") from None
@@ -325,7 +338,7 @@ class TimedBot:
             if timed_out:
                 self.timeouts += 1
                 raise RuntimeError("out of time") from None
-            raise RuntimeError(f"bot raised {type(e).__name__}: {e}") from None
+            raise RuntimeError(f"bot raised {type(e).__name__}: {str(e)[:100_000]}") from None
         finally:
             left, _ = signal.setitimer(signal.ITIMER_REAL, 0)
             self.clock = 0 if timed_out else left

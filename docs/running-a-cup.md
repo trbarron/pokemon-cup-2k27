@@ -33,7 +33,7 @@ The organizer runs each Python bot in its own container. This protects the compu
 - A container has no network and cannot write files.
 - It can read only the bot and the `python/` folder.
 - The limits are 512 MB of memory, one CPU core and 32 processes.
-- If a bot uses too much memory, it loses that decision and its notes. The game continues.
+- If a bot uses too much memory, it crashes. The organizer plays the game again from the start. The third crash loses the game.
 - Containers add about 0.3 seconds to each game.
 
 **WARNING:** The `--trusted` option runs Python bots without containers. Read all the bots before you use it.
@@ -113,4 +113,4 @@ Before a cup starts, the organizer makes sure that the key is good. It also make
 
 The maximum cost of a game is about $0.12 for the two bots together. The results file keeps the answers and the cost of each call. Thus a replay or an audit does not call the models again.
 
-If a model service fails, the organizer plays the game again. The failure does not count against a bot. If a filter or a model refuses the text from a bot, the bot loses that call.
+If a model service fails, the organizer plays the game again. The failure does not count as a crash. If a filter or a model refuses the text from a bot, the bot loses that call.

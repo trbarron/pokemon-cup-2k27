@@ -39,6 +39,9 @@ test('the show has every game once, in full rounds, and delays the decision', ()
   assert.ok(suspense(rounds.flat(), 5, points).decided >= suspense(games, 5, points).decided);
   assert.ok(rounds.at(-1).at(-1).full);
   assert.deepEqual(planShow(games, 5, records), rounds);
+  // A game that was lost by crashing has no battle, so it is never shown in full.
+  for (const r of records.values()) if (r.id.endsWith('-3')) r.forfeit = 1 - r.winner;
+  assert.ok(planShow(games, 5, records).flat().every(g => !g.full || !g.id.endsWith('-3')));
 });
 test('names cannot break out of the page', async () => {
   const nasty = '</script><img src=x onerror=alert(1)>';

@@ -27,7 +27,7 @@ export async function buildShow({ cup, games, records, table, replay, featured, 
     entries: cup.entries.map(e => ({ name: e.name, author: e.author, squad: e.squad.map(s => s.species || s.name) })),
     rounds: rounds.map(r => r.map(g => {
       const p = played.get(g.id);
-      return { sides: g.sides, full: g.full, winner: p.winner, turns: p.turns, capped: p.capped, picked: p.picked, left: p.left.map(x => Math.floor(x)), steps: g.full ? p.steps : [],
+      return { sides: g.sides, full: g.full, winner: p.winner, turns: p.turns, capped: p.capped, forfeit: p.forfeit ?? null, picked: p.picked, left: p.left.map(x => Math.floor(x)), steps: g.full ? p.steps : [],
         ...(p.calls && { calls: p.calls.map(c => c.map(x => ({ model: labelOf(x), turn: x.turn }))) }) };
     })),
     final: table.rows.map(r => ({ name: r.name, rank: r.rank, winRate: r.winRate })),

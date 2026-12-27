@@ -120,6 +120,7 @@ test('the Python estimates match the engine exactly, for every pairing in real b
       s += bestHit(a, f, v) + 2 * bestHit(f, a, v) + (speedOf(a, v) - range(f, v)) / 1000; } return s; };
     const python = await pythonBot(file(`import pokemoncup as cup
 class Sum:
+    def pick(player, g): return Sum.move(player, g)
     def move(player, g):
         s = 0
         for a in g.team:
@@ -197,12 +198,47 @@ test('the clock covers the whole game, and an empty clock means fallback choices
     assert.ok(performance.now() - t < 6000, 'the clock is spent once, not on every turn');
   }
 });
+test('move() is only for the battle, and without pick() the first four are picked', async () => {
+  const r = await play(bot('assert g.phase != "teampreview"\nreturn g.legal_actions[0]'));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+  assert.deepEqual(r.picked[0].slice(0, 4), TEAMS.Kanto.slice(0, 4));
+  const picks = body => play(file(`class Picks:\n    def pick(self, g):\n        return ${body}\n    def move(self, g):\n        return g.legal_actions[0]\n`));
+  assert.equal((await picks('g.legal_actions[-1]')).stats[0].errors, 0);
+  for (const wrong of ['[0, 1, 2]', '["a"] * 4', 'None']) { const s = (await picks(wrong)).stats[0]; assert.equal(s.errors, 1); assert.match(s.lastError, /four indexes/); }
+  assert.match((await picks('[0, 0, 1, 2]')).stats[0].lastError, /not in g\.legal_actions/);
+  await rejects('class B:\n    def pick(a, b, c, d): pass\n    def move(self, g): pass\n', /must be pick\(self, g\)/);
+});
+test('each side knows both fallbacks, but not a foe fallback that the battle has not shown', async () => {
+  const path = file('class Tells:\n    def pick(self, g): return self.move(g)\n    def move(self, g):\n        raise ValueError("said=" + repr([g.fallback == g.legal_actions[0], g.foe_fallback]))\n');
+  const python = await pythonBot(path);
+  let shown = 0, hidden = 0;
+  for (let i = 0; i < 4; i++) {
+    const worker = await python.open(0), asked = [];
+    const reader = { name: 'reader', async decide(v, ctx) { const a = { me: v }; asked.push(a); a.said = await worker.decide(v, ctx).then(() => '', e => /said=(.*)/.exec(e.message)[1]); return heuristic.decide(v, ctx); } };
+    const foe = { name: 'foe', async decide(v, ctx) { asked.push({ foe: v }); return heuristic.decide(v, ctx); } };
+    await playMatch({ seed: `9,8,7,${i}`, teams: teams(), bots: [reader, foe] }); worker.close();
+    asked.forEach((a, at) => {
+      if (!a.me) return;
+      const [own, theirs] = JSON.parse(a.said.replace(/True/g, 'true').replace(/None/g, 'null')), v = a.me;
+      assert.equal(own, true);
+      // What the foe could choose at the same step of the battle.
+      const real = [asked[at - 1], asked[at + 1]].find(x => x?.foe && x.foe.turn === v.turn && x.foe.phase === v.phase)?.foe.legal[0];
+      const active = v.foe.find(p => p.active);
+      if (theirs === null) { hidden++; if (real?.type === 'move') assert.ok(!active.moves.includes(real.move)); return; }
+      shown++;
+      if (real?.type === 'team') assert.deepEqual(theirs.slice(1).map(i => v.foe[i].species), real.species);
+      if (real?.type === 'move') assert.equal(active.moves[theirs[1]], real.move);
+      if (real?.type === 'switch') { assert.equal(v.foe[theirs[1]].species, real.species); assert.equal(v.foe[theirs[1]].brought, true); }
+    });
+  }
+  assert.ok(shown > 5 && hidden > 5, `${shown} shown, ${hidden} hidden`);
+});
 test('the back three can be picked in any order', async () => {
-  const r = await play(bot('return [2, 4, 5, 0, 2] if g.phase == "teampreview" else g.legal_actions[0]'));
+  const r = await play(file('class Picks:\n    def pick(self, g):\n        return [4, 5, 0, 2]\n    def move(self, g):\n        return g.legal_actions[0]\n'));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
   assert.equal(r.picked[0][0], TEAMS.Kanto[4]);
 });
-test('bad answers and crashes cost the choice, with a useful reason', async () => {
+test('bad answers and errors cost the choice, with a useful reason', async () => {
   assert.match((await play(bot('return [0, 77]'))).stats[0].lastError, /not in g\.legal_actions/);
   assert.match((await play(bot('return "surf"'))).stats[0].lastError, /list of ints/);
   assert.match((await play(bot('return 1 / 0'))).stats[0].lastError, /ZeroDivisionError/);

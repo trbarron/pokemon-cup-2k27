@@ -27,16 +27,17 @@ async function main() {
   if (container && command !== 'standings') prepareContainers();
   const show = table => {
     console.log(`${cup.name}: ${table.played} of ${table.total} games${table.complete ? '' : ' (provisional)'}`);
-    console.table(table.rows.map(r => ({ rank: r.rank, name: r.name, 'win %': (100 * r.winRate).toFixed(1), wins: r.wins, losses: r.losses, ties: r.ties, 'bad choices': r.badChoices, timeouts: r.timeouts })));
+    console.table(table.rows.map(r => ({ rank: r.rank, name: r.name, 'win %': (100 * r.winRate).toFixed(1), wins: r.wins, losses: r.losses, ties: r.ties, 'bad choices': r.badChoices, timeouts: r.timeouts, crashes: r.crashes })));
     if (table.complete && table.playoff.length) console.log(`Tied for first after the head-to-head games: ${table.playoff.join(', ')}. Next: npm run cup -- playoff ${dir}`);
   };
   if (command === 'check') {
     const play = await cupPlayer(cup, { container });
     for (const [e, name] of names.entries()) {
       const game = games.find(g => g.sides[0] === e);
-      const { record, result } = await play(game);
-      console.log(`${record.bad[0] ? 'FAIL' : 'ok  '} ${name}${record.bad[0] ? `: ${(result.stats[0].lastError ?? result.stats[0].lastInvalid).split('\n')[0]}` : ''}`);
-      if (record.bad[0]) process.exitCode = 1;
+      const { record, result, error } = await play(game);
+      const why = record.forfeit === 0 ? error : record.bad[0] ? (result.stats[0].lastError ?? result.stats[0].lastInvalid).split('\n')[0] : null;
+      console.log(why ? `FAIL ${name}: ${why}` : `ok   ${name}`);
+      if (why) process.exitCode = 1;
     }
     return console.log(`${names.length} entries, ${games.length} games`);
   }
@@ -84,13 +85,14 @@ async function main() {
       } else if (command === 'replay') {
         const game = games.find(g => g.id === rest[0]), record = ledger.records.get(rest[0]);
         if (!record) throw new Error(`No finished game called ${rest[0]}. Games look like ${games[0].id}.`);
+        if (record.forfeit !== null) throw new Error(`${names[game.sides[record.forfeit]]} lost this game by crashing, so there is no battle to replay`);
         const again = await play(game, { keepLog: true, recorded: record });
         if (!same(record, again.record)) throw new Error('The replay ended differently from the recorded game');
         const file = rest[1] ?? `${game.id}.log`;
         writeFileSync(file, again.result.log.join('\n') + '\n');
         console.log(`${game.sides.map(e => names[e]).join(' v ')}: ${record.winner === null ? 'tie' : `${names[game.sides[record.winner]]} won`} in ${record.turns} turns. Log saved to ${file}`);
       } else {
-        const finished = games.filter(g => ledger.records.has(g.id)), step = Math.max(1, Math.round(100 / Number(rest[0] ?? 5)));
+        const finished = games.filter(g => ledger.records.get(g.id)?.forfeit === null), step = Math.max(1, Math.round(100 / Number(rest[0] ?? 5)));
         const sample = finished.filter((_, i) => i % step === 0);
         const wrong = [];
         for (const g of sample) if (!same(ledger.records.get(g.id), (await play(g, { recorded: ledger.records.get(g.id) })).record)) wrong.push(g.id);

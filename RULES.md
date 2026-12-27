@@ -36,7 +36,8 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 ## Bot rules
 
-- **Legal choices only.** The engine gives a list of legal choices. If a bot fails or gives an illegal answer, the engine plays the first legal choice for that decision.
+- **Legal choices only.** The engine gives a list of legal choices. If a bot has an error or gives an illegal answer, the engine plays the first legal choice for that decision.
+- **Crashes.** A crash is when the process of a bot stops, for example because it uses too much memory. The organizer then plays the game again from the start, with the same random numbers. A bot that crashes three times in one game loses that game.
 - **Clock.** A bot has 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
 - **File size.** The maximum size is 512 KB, in one file.
 - **Python only.** Compiled code and other packages are not available.

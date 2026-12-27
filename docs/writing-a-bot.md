@@ -6,9 +6,14 @@ A bot is one Python file with one class.
 import pokemoncup as cup
 
 class MyBot:
+    def pick(self, g):
+        return [0, 1, 2, 3]
+
     def move(self, g):
         return g.legal_actions[0]
 ```
+
+`pick` selects your four Pokémon before the battle. `move` makes each decision in the battle.
 
 `g` is the view. It has all the data that your bot can see. The view is always from your side: `g.team` is your squad, and `g.foe_team` is the opposing squad.
 
@@ -56,15 +61,20 @@ The first command downloads the battle simulator into this folder. This takes ab
 
 ## Decisions
 
-The engine calls `move` for each decision. `g.phase` gives the type of decision:
+### pick
+
+The engine calls `pick` one time, before turn 1. `g.foe_team` shows the six opposing species. Return four indexes of `g.team`. The first one is the lead. The other bot does not see your picks.
+
+If your bot has no `pick`, the engine picks the first four Pokémon in your squad.
+
+### move
+
+The engine calls `move` for each decision in the battle. `g.phase` gives the type of decision:
 
 | `g.phase` | When | Your bot returns |
 |---|---|---|
-| `"teampreview"` | One time, before turn 1 | Four of the six Pokémon. The first one is the lead |
 | `"move"` | Each turn | A move or a switch |
 | `"switch"` | After your Pokémon faints | The Pokémon that replaces it |
-
-At team preview, `g.foe_team` shows the six opposing species. The other bot does not see your picks.
 
 Return one item from `g.legal_actions`. Each item is a list of integers.
 
@@ -72,19 +82,29 @@ Return one item from `g.legal_actions`. Each item is a list of integers.
 |---|---|
 | `[0, i]` | Use move `i` from `g.active.moves` |
 | `[1, i]` | Switch to `g.team[i]` |
-| `[2, a, b, c, d]` | Pick four Pokémon from `g.team`. The first one is the lead |
 
-You can write `cup.USE_MOVE`, `cup.SWITCH` and `cup.PICK_TEAM` for 0, 1 and 2.
+You can write `cup.USE_MOVE` and `cup.SWITCH` for 0 and 1.
 
 The sequence of `g.team` can change between turns. Use `species` to find a Pokémon.
 
 If there is only one legal choice, the engine does not call your bot.
+
+### Fallback
+
+If a bot has an error, gives an illegal answer or has an empty clock, the engine plays its first legal choice. This is the first move that it can use. If it must replace a Pokémon, this is the first Pokémon that can battle. Thus the sequence of the moves and the Pokémon in your squad is important.
+
+- `g.fallback` is the action that the engine plays if your bot fails now.
+- `g.foe_fallback` is the action that the engine plays if the other bot fails now. `[0, i]` is move `i` from `g.foe_active.moves`. `[1, i]` is `g.foe_team[i]`.
+- In `pick`, the two fallbacks are a 2 and then four indexes, such as `[2, 0, 1, 2, 3]`.
+- `g.foe_fallback` is `None` if the battle did not show that move or Pokémon, or if the other bot has no decision.
 
 ## View
 
 | Field | Meaning |
 |---|---|
 | `g.phase` | The type of decision. Refer to the table above |
+| `g.legal_actions` | The actions that you can return |
+| `g.fallback`, `g.foe_fallback` | The actions that the engine plays if a bot fails |
 | `g.turn` | The turn number |
 | `g.weather` | The weather, or `None` |
 | `g.my_spikes`, `g.foe_spikes` | The layers of Spikes on each side |
@@ -195,13 +215,15 @@ class MyBot:
     def __init__(self):
         self.plan = None
 
+    def pick(self, g):
+        self.plan = "attack"
+        return [0, 1, 2, 3]
+
     def move(self, g):
-        if g.phase == "teampreview":
-            self.plan = "attack"
         return g.legal_actions[0]
 ```
 
-If you need only the events of the game, use `g.history`. The notes do not stay for the next game. If your bot uses too much memory, the engine starts it again and the notes are lost.
+If you need only the events of the game, use `g.history`. The notes do not stay for the next game.
 
 ## Model calls
 
@@ -260,7 +282,8 @@ Your bot must accept `None`. A call gives `None` when no calls remain, when the 
 
 - **Size.** One file, with a maximum size of 512 KB.
 - **Clock.** 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
-- **Errors.** If your bot fails or gives an illegal answer, the engine plays the first legal choice for that decision.
+- **Errors.** If your bot has an error or gives an illegal answer, the engine plays the first legal choice for that decision.
+- **Crashes.** The memory limit is 512 MB. If your bot uses more, its process stops, and the game starts again. The third crash loses the game.
 - **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
 - **Not available.** Files, the network, `time`, `eval`, `exec` and names such as `__class__`.
 - **Same result each time.** The engine sets the seed for `random`. Your bot cannot read the clock. To limit a search, count the steps. 25 seconds is about 10,000 steps.

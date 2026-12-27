@@ -13,12 +13,15 @@ export const CLOCK_S = 25; // for a whole game, like a chess clock
 const GRACE_MS = 2000; // a bot that ignores its clock is killed this long after it runs out
 const MAX_LINE = 1 << 20;
 
+/** The int-list form of a choice, for the side with these Pokemon and moves. Struggle and recharge turns use 0. */
+const actionOf = (o, team, moves) => {
+  const at = name => team.findIndex(p => p.species === name);
+  return o.type === 'team' ? [2, ...o.species.map(at)] : o.type === 'switch' ? [1, at(o.species)] : [0, Math.max(0, moves.indexOf(o.move))];
+};
 /** The int-list form of each legal choice, in the same order as view.legal. */
 export function actionsOf(view) {
-  const at = name => view.mine.findIndex(p => p.species === name);
   const moves = view.mine.find(p => p.active)?.moves.map(m => m.id) ?? [];
-  return view.legal.map(o => o.type === 'team' ? [2, ...o.species.map(at)]
-    : o.type === 'switch' ? [1, at(o.species)] : [0, Math.max(0, moves.indexOf(o.move))]); // Struggle and recharge turns use 0
+  return view.legal.map(o => actionOf(o, view.mine, moves));
 }
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const pick = (view, action) => {
@@ -76,24 +79,24 @@ class Worker {
     let buffer = '';
     this.child.stdout.setEncoding('utf8').on('data', chunk => {
       buffer += chunk;
-      if (buffer.length > MAX_LINE) return this.fail(new Error('bot sent too much data'));
+      if (buffer.length > MAX_LINE) return this.fail(new Error('it sent too much data'));
       for (let at; (at = buffer.indexOf('\n')) >= 0;) {
         const line = buffer.slice(0, at);
         buffer = buffer.slice(at + 1);
         let message;
-        try { message = JSON.parse(line); } catch { return this.fail(new Error('bot process sent something unreadable')); }
+        try { message = JSON.parse(line); } catch { return this.fail(new Error('it sent something unreadable')); }
         if ('ask' in message) this.reply(message); else this.settle(message);
       }
     });
     this.child.stdin.on('error', () => {});
     this.child.on('error', err => this.fail(new Error(`could not start ${command}: ${err.message}`)));
-    this.child.on('exit', () => this.fail(new Error('bot process stopped')));
+    this.child.on('exit', () => this.fail(new Error('its process stopped. It possibly used too much memory')));
   }
   send(message) { this.child.stdin.write(JSON.stringify(message) + '\n'); }
   async reply(q) {
     let answer;
     try {
-      if (!this.desk) throw new Error('that only works inside move()');
+      if (!this.desk) throw new Error('that only works inside pick() and move()');
       if (q.op === 'model') this.pause(); // waiting for a model doesn't use the bot's time
       answer = { re: q.ask, ok: (q.op === 'model' ? await this.models.ask(q) : q.op === 'calls_left' ? this.models.left(q.kind) : this.desk.answer(q)) ?? null };
     } catch (err) {
@@ -117,7 +120,7 @@ class Worker {
     this.dead ??= err;
     this.child.kill('SIGKILL');
     const w = this.waiting; this.waiting = null;
-    if (w) { clearTimeout(w.timer); this.unused = Math.max(0, w.left - (performance.now() - w.since) - GRACE_MS) / 1000; w.bad(err); }
+    if (w) { clearTimeout(w.timer); w.bad(err); }
   }
   async ready() {
     const first = await this.next(5000 + GRACE_MS + 13_000); // starting a container can be slow on a busy computer
@@ -140,24 +143,29 @@ export async function pythonBot(path, { clock = CLOCK_S, output = 'ignore', cont
     /**
      * Starts a fresh process, so nothing carries over from one match to the next. In a replay, pass { outAt } from the
      * recorded game: the clock then runs out at the same decision, however fast this computer is.
+     * If the process dies, decide() throws an error with `crashed`, and the match must be abandoned.
      */
     async open(player, models = new ModelDesk(), replay = null) {
       const total = replay ? clock * 10 : clock;
-      let worker = new Worker(path, { limit: total, output, container }), turn = 0, left = total, outAt = null;
+      const worker = new Worker(path, { limit: total, output, container });
+      let turn = 0, left = total, outAt = null;
       const late = () => { outAt ??= turn; return Object.assign(new Error('out of time'), { timeout: true }); };
       await worker.ready();
       return {
         name,
-        async decide(view, { rng, sandbox, history }) {
+        async decide(view, { rng, sandbox, history, foeFallback }) {
           const id = ++turn;
           if (left <= 0 || (replay?.outAt && turn >= replay.outAt)) throw late();
-          if (worker.dead) { worker = new Worker(path, { limit: left, output, container }); await worker.ready(); }
           worker.desk = new Desk(view, sandbox);
           worker.models = models;
           models.turn = view.turn; // for the show
-          const { legal, ...rest } = view;
-          worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions: actionsOf(view), history: history?.() ?? [] } });
-          const result = await worker.next(left * 1000 + GRACE_MS).catch(err => { left = err.timeout ? 0 : worker.unused ?? 0; throw err.timeout ? late() : err; });
+          const { legal, ...rest } = view, theirs = foeFallback?.();
+          worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions: actionsOf(view), history: history?.() ?? [],
+            foe_fallback: theirs ? actionOf(theirs, view.foe, view.foe.find(p => p.active)?.moves ?? []) : null } });
+          const result = await worker.next(left * 1000 + GRACE_MS).catch(err => {
+            if (err.timeout) { left = 0; throw late(); }
+            throw err.fatal ? err : Object.assign(new Error(`${name} crashed: ${err.message}`), { fatal: true, crashed: true });
+          });
           left = result.clock;
           if (result.timeout) throw late();
           if (result.error) throw new Error(result.error);

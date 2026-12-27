@@ -59,10 +59,9 @@ test('a bot plays the same match in a container and outside it', options, async 
   assert.equal(inside.stats[0].errors, 0, inside.stats[0].lastError);
   assert.deepEqual(clean(inside), clean(outside));
 });
-test('a bot that eats memory loses its own choices, not the match', options, async () => {
-  const r = await play(file('Greedy', 'class Greedy:\n    def move(player, g):\n        if g.turn == 2:\n            x = [0] * 10\n            while True: x = x + x\n        return g.legal_actions[0]\n'));
-  assert.ok(r.stats[0].errors >= 1); assert.ok(r.stats[0].decisions > r.stats[0].errors + 1, JSON.stringify(r.stats[0]));
-  assert.ok(r.stats[0].clockUsed > 0.2 && r.stats[0].clockUsed < 25, `the crash used ${r.stats[0].clockUsed} s of the clock`);
+test('a bot that eats memory stops the match, and is named as the cause', options, async () => {
+  const greedy = file('Greedy', 'class Greedy:\n    def move(player, g):\n        if g.turn == 2:\n            x = [0] * 10\n            while True: x = x + x\n        return g.legal_actions[0]\n');
+  await assert.rejects(play(greedy), err => err.crashed && err.side === 0 && /Greedy crashed: its process stopped/.test(err.message));
 });
 test('no containers are left behind, even by a stuck bot', options, async () => {
   const r = await play(file('Stuck', 'class Stuck:\n    def move(player, g):\n        while g.turn == 1:\n            try:\n                while True: pass\n            except: pass\n        return g.legal_actions[0]\n'), { clock: 0.5 });

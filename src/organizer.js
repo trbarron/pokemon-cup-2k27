@@ -151,7 +151,7 @@ export async function runGames({ games, ledger, play, workers = 1, onEvent = () 
  * place: there, the games between the tied entries decide. `playoff` lists any that are still tied.
  */
 export function standings(names, games, records) {
-  const rows = names.map(name => ({ name, games: 0, wins: 0, losses: 0, ties: 0, winRate: 0, badChoices: 0, timeouts: 0, against: {} }));
+  const rows = names.map(name => ({ name, games: 0, wins: 0, losses: 0, ties: 0, winRate: 0, badChoices: 0, timeouts: 0, crashes: 0, against: {} }));
   let played = 0;
   for (const g of games) {
     const r = records.get(g.id);
@@ -162,7 +162,7 @@ export function standings(names, games, records) {
       const points = r.winner === null ? 0.5 : +(r.winner === side);
       row.games++;
       row[points === 1 ? 'wins' : points ? 'ties' : 'losses']++;
-      row.badChoices += r.bad[side]; row.timeouts += r.timeouts[side];
+      row.badChoices += r.bad[side]; row.timeouts += r.timeouts[side]; row.crashes += r.crashes?.[side] ?? 0;
       const h = row.against[foe] ??= { games: 0, points: 0 };
       h.games++; h.points += points;
     });

@@ -6,13 +6,16 @@ A bot is one file with one class:
     import pokemoncup as cup
 
     class MyBot:
+        def pick(self, g):
+            return [0, 1, 2, 3]
+
         def move(self, g):
             return g.legal_actions[0]
 
 Actions are lists of ints:
     [0, i]           use move i of g.active.moves
     [1, i]           switch to g.team[i]
-    [2, a, b, c, d]  pick four from g.team at team preview; the first one leads
+    [2, a, b, c, d]  pick four from g.team; the first one leads. pick() returns only the four indexes
 """
 
 import json as _json
@@ -105,6 +108,8 @@ class BattleState:
         self.active = next((p for p in self.team if p.is_active), None)
         self.foe_active = next((p for p in self.foe_team if p.is_active), None)
         self.legal_actions = d["actions"]
+        self.fallback = self.legal_actions[0] if self.legal_actions else None  # what the engine plays if you fail
+        self.foe_fallback = d.get("foe_fallback")  # the same for the opponent, or None if it is hidden
         self.history = d.get("history", [])  # empty in simulated states
 
     def __repr__(self):
@@ -127,7 +132,7 @@ class _Sandbox:
 
 
 _call = None     # set by worker.py: sends one request to the engine and returns its answer
-_current = None  # set by worker.py: the state passed to move()
+_current = None  # set by worker.py: the state passed to pick() or move()
 
 
 # The estimates below mirror src/calc.js and run here in Python, so they are fast to call in bulk.

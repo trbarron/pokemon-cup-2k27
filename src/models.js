@@ -27,9 +27,12 @@ const sha = text => createHash('sha256').update(text).digest('hex').slice(0, 16)
 /** An error that is nobody's fault in the match: the game must be played again, not scored. */
 const outage = message => Object.assign(new Error(message), { fatal: true });
 
-/** One bot's model calls for one match. With a tape of earlier answers, it replays them instead of calling. */
+/** One bot's model calls for one match. With a tape of earlier answers, it replays them
+ *  instead of calling. With a provider too, it calls again when the tape ends. */
 export class ModelDesk {
-  constructor({ provider = null, tape = null } = {}) { this.provider = provider; this.tape = tape; this.log = []; }
+  constructor({ provider = null, tape = null } = {}) { this.provider = provider; this.tape = tape; this.log = []; this.answered = 0; }
+  /** The calls that got an answer. One still in flight when a match is abandoned is not lost. */
+  get saved() { return this.log.slice(0, this.answered).map(c => ({ ...c })); }
   left(kind = null) {
     if (kind === null) return Object.fromEntries(Object.keys(BUDGET).map(k => [k, this.left(k)]));
     if (!Object.hasOwn(BUDGET, kind)) throw new Error(`no model size called ${kind}. Use large, small or jev`);
@@ -47,11 +50,12 @@ export class ModelDesk {
     if (left <= 0) return null;
     const id = sha(JSON.stringify(request)), entry = { kind, company, id, turn: this.turn ?? 0, answer: null, tokens: [0, 0], usd: 0 };
     const slot = this.log.push(entry) - 1; // counted before the wait, so a call can't be spent twice
-    if (this.tape) {
+    if (this.tape && (slot < this.tape.length || !this.provider)) {
       const was = this.tape[slot];
       if (was?.kind !== kind || was.id !== id) throw outage('the replay asked a model something different');
       Object.assign(entry, was);
     } else Object.assign(entry, await this.provider(request));
+    this.answered++;
     return entry.answer;
   }
 }
