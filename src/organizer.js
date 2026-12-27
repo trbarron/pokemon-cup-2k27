@@ -42,7 +42,7 @@ export function loadCup(dir) {
 
 /** Changes whenever anything that could affect a result changes, so a run can't resume on different code. */
 export function fingerprint(cup, runner = 'process') {
-  const code = ['src', 'bots', 'python', 'data'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => /\.(js|py|json)$/.test(f)).sort().map(f => [`${d}/${f}`, sha(readFileSync(join(ROOT, d, f)))]));
+  const code = ['src', 'bots', 'python', 'data'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => (d === 'bots' ? /\.js$/ : /\.(js|py|json)$/).test(f)).sort().map(f => [`${d}/${f}`, sha(readFileSync(join(ROOT, d, f)))]));
   const entries = cup.entries.map(e => ({ ...e, bot: e.bot.endsWith('.py') ? sha(readFileSync(e.bot)) : e.bot }));
   return sha(JSON.stringify({ cup: { ...cup, models: !!cup.models, entries }, runner, code, lock: sha(readFileSync(join(ROOT, 'package-lock.json'))) }));
 }
@@ -56,6 +56,23 @@ export function schedule(entries, gamesPerPairing) {
   return games;
 }
 export const gameSeed = (cupSeed, id) => { const h = createHash('sha256').update(`${cupSeed}|${id}`).digest(); return [0, 2, 4, 6].map(i => h.readUInt16LE(i)).join(','); };
+
+/** Read-only view of results.jsonl. Ignores any trailing incomplete line without modifying the file. */
+export function readLedger(path, print) {
+  const records = new Map();
+  const raw = readFileSync(path);
+  const end = raw.lastIndexOf(10) + 1;
+  const lines = raw.subarray(0, end).toString('utf8').split('\n').slice(0, -1);
+  if (!lines.length) return { records };
+  const found = JSON.parse(lines[0]).fingerprint;
+  if (found !== print) throw new Error('These results came from different code, bots, squads or settings. Start a new cup folder, or restore what changed.');
+  for (const line of lines.slice(1)) {
+    const r = JSON.parse(line);
+    if (records.has(r.id)) throw new Error(`${path} lists game ${r.id} twice`);
+    records.set(r.id, r);
+  }
+  return { records };
+}
 
 /** The results file: a header line, then one line per finished game, flushed before it counts. */
 export class Ledger {

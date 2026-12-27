@@ -28,12 +28,34 @@ export const TYPE_ITEMS = {
   hardstone: 'Rock', spelltag: 'Ghost', dragonfang: 'Dragon', blackglasses: 'Dark', metalcoat: 'Steel',
 };
 
+const moveCache = Object.create(null);
+function getMove(id) {
+  let m = moveCache[id];
+  if (!m) m = moveCache[id] = gen3.moves.get(id);
+  return m;
+}
+const weightCache = Object.create(null);
+function weightOf(species) {
+  let w = weightCache[species];
+  if (w === undefined) w = weightCache[species] = gen3.species.get(species).weightkg;
+  return w;
+}
+const effChart = Object.create(null);
+function singleEff(atk, def) {
+  let row = effChart[atk];
+  if (!row) row = effChart[atk] = Object.create(null);
+  let v = row[def];
+  if (v === undefined) v = row[def] = gen3.getImmunity(atk, def) ? 2 ** gen3.getEffectiveness(atk, def) : 0;
+  return v;
+}
+
 export function effectiveness(type, target) {
   const a = target.ability;
   if ((type === 'Ground' && a === 'levitate') || (type === 'Water' && a === 'waterabsorb') ||
     (type === 'Electric' && a === 'voltabsorb') || (type === 'Fire' && a === 'flashfire')) return 0;
-  if (!gen3.getImmunity(type, target.types)) return 0;
-  return 2 ** gen3.getEffectiveness(type, target.types);
+  let mult = 1;
+  for (const t of target.types) mult *= singleEff(type, t);
+  return mult;
 }
 
 const lowKickPower = kg => kg >= 200 ? 120 : kg >= 100 ? 100 : kg >= 50 ? 80 : kg >= 25 ? 60 : kg >= 10 ? 40 : 20;
@@ -44,12 +66,12 @@ const flailPower = mon => {
 
 /** Average damage as a fraction of the target's full HP, ignoring accuracy and critical hits. */
 export function damage(attacker, target, moveId, view) {
-  const m = gen3.moves.get(moveId);
+  const m = getMove(moveId);
   const fixed = m.damage === 'level' ? 100 : typeof m.damage === 'number' ? m.damage : 0;
   if (fixed) return effectiveness(m.type, target) ? fixed / maxHp(target) : 0;
   let power = m.basePower;
   if (m.id === 'return' || m.id === 'frustration') power = 102;
-  else if (m.id === 'lowkick') power = lowKickPower(gen3.species.get(target.species).weightkg);
+  else if (m.id === 'lowkick') power = lowKickPower(weightOf(target.species));
   else if (m.id === 'flail' || m.id === 'reversal') power = flailPower(attacker);
   if (!power) return 0;
   const eff = effectiveness(m.type, target);
@@ -70,7 +92,7 @@ export function damage(attacker, target, moveId, view) {
   return d / maxHp(target);
 }
 export const accuracy = (moveId, view) => {
-  const m = gen3.moves.get(moveId);
+  const m = getMove(moveId);
   if (m.id === 'thunder' && view.weather === 'raindance') return 1;
   return m.accuracy === true ? 1 : m.accuracy / 100;
 };

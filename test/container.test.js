@@ -1,13 +1,15 @@
 // Needs Docker. These bots skip python/sandbox.py on purpose, to test the container on its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { containerCommand, prepareContainers } from '../src/container.js';
 import { pythonBot } from '../src/python-bot.js';
+import { pool } from '../src/cup-player.js';
+import { schedule } from '../src/organizer.js';
 import { playMatch } from '../src/engine.js';
 import { TEAMS, team } from '../src/sets.js';
 import random from '../bots/random.js';
@@ -68,4 +70,60 @@ test('no containers are left behind, even by a stuck bot', options, async () => 
   assert.ok(r.stats[0].timeouts >= 1); assert.equal(r.stats[0].timeouts, r.stats[0].errors);
   for (let i = 0; i < 40 && running(); i++) await new Promise(ok => setTimeout(ok, 250));
   assert.equal(running(), 0);
+});
+test('closing a container pool kills active bot containers', options, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'cup-pool-kill-'));
+  let crew = null, game = null;
+  try {
+    writeFileSync(join(d, 'Spin.py'), 'class Spin:\n    def move(self, g):\n        while True:\n            try:\n                while True: pass\n            except: pass\n');
+    writeFileSync(join(d, 'cup.json'), JSON.stringify({ name: 'KillTest', seed: 's', gamesPerPairing: 2, entries: [{ name: 'Spin1', bot: 'Spin.py', squad: 'Kanto' }, { name: 'Rand1', bot: 'random', squad: 'Power' }] }));
+    crew = pool(d, { container: true });
+    const { runId } = crew;
+    const runRunning = () => execFileSync('docker', ['ps', '-q', '--filter', `label=pokemon-cup-run=${runId}`], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length;
+    const matchRunning = () => execFileSync('docker', ['ps', '--no-trunc', '--filter', `label=pokemon-cup-run=${runId}`, '--format', '{{.ID}} {{.Command}}'], { encoding: 'utf8' })
+      .trim().split('\n').filter(line => line && !line.includes('--check')).length;
+    game = crew.play(0, schedule(2, 2)[0]).catch(() => {});
+    let active = 0;
+    for (let i = 0; i < 40 && !active; i++) {
+      active = matchRunning();
+      if (!active) await new Promise(ok => setTimeout(ok, 250));
+    }
+    assert.ok(active >= 1, 'expected a running match container before pool.close()');
+    crew.close();
+    await game;
+    crew = null;
+    for (let i = 0; i < 20 && runRunning(); i++) await new Promise(ok => setTimeout(ok, 250));
+    assert.equal(runRunning(), 0);
+  } finally {
+    crew?.close();
+    await game;
+    rmSync(d, { recursive: true, force: true });
+  }
+});
+test('host-side clock clamp ignores forged clock values from a worker', async () => {
+  const fakePy = file('fake_worker', `#!/usr/bin/env python3
+import json, sys, time
+print(json.dumps({"ready": "Forger"}), flush=True)
+if sys.argv[-1] == "--check":
+    sys.exit(0)
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "move" in msg:
+        time.sleep(0.15)
+        print(json.dumps({"done": msg["move"], "action": msg["state"]["actions"][0], "clock": 9999.0}), flush=True)
+`);
+  execFileSync('chmod', ['+x', fakePy]);
+  const dummyBot = file('Forger', 'class Forger:\n    def move(self, g):\n        return g.legal_actions[0]\n');
+  const script = `
+import assert from 'node:assert/strict';
+import { pythonBot } from './src/python-bot.js';
+import { playMatch } from './src/engine.js';
+import { TEAMS, team } from './src/sets.js';
+import random from './bots/random.js';
+const b = await pythonBot(${JSON.stringify(dummyBot)}, { clock: 0.4 });
+const r = await playMatch({ seed: '1,2,3,4', teams: [team(TEAMS.Kanto), team(TEAMS.Power)], bots: [b, random] });
+assert.ok(r.stats[0].timeouts >= 1, 'expected host clock clamp to run out');
+assert.ok(r.stats[0].clockUsed <= 0.45, String(r.stats[0].clockUsed));
+`;
+  await new Promise((ok, bad) => execFile('node', ['--input-type=module', '-e', script], { env: { ...process.env, CUP_PYTHON: fakePy } }, (err, stdout, stderr) => err ? bad(new Error(stdout + stderr)) : ok()));
 });

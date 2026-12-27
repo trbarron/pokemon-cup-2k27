@@ -1,9 +1,11 @@
 // Plays scheduled cup games, either here or in a forked worker process.
 import { fork } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { playMatch } from './engine.js';
 import { loadBot } from './bots.js';
 import { ModelDesk, liveProvider } from './models.js';
+import { killRunContainers } from './container.js';
 import { gameSeed, loadCup, schedule } from './organizer.js';
 
 export const MAX_CRASHES = 3;
@@ -15,8 +17,8 @@ export const MAX_CRASHES = 3;
  * If a bot's process dies, the game starts again with the same seed and the same model answers, so a crash
  * can't be used to get better luck. A bot that crashes MAX_CRASHES times in one game loses it.
  */
-export async function cupPlayer(cup, { provider, container = false } = {}) {
-  const bots = await Promise.all(cup.entries.map(e => loadBot(e.bot, { container })));
+export async function cupPlayer(cup, { provider, container = false, runId = null } = {}) {
+  const bots = await Promise.all(cup.entries.map(e => loadBot(e.bot, { container, runId })));
   return async (game, { recorded, ...options } = {}) => {
     if (recorded && recorded.forfeit !== null) return forfeit(recorded);
     if (cup.models && !recorded) provider ??= liveProvider();
@@ -43,26 +45,39 @@ const forfeit = record => ({ record, result: { left: [0, 0], log: [] } });
 
 /** A pool of worker processes. play(w, game) rejects if worker w dies; the next call starts a new one. */
 export function pool(dir, { container = false } = {}) {
-  const kids = [];
+  const kids = [], runId = randomUUID();
+  const killWorker = k => {
+    if (!container && process.platform !== 'win32' && k.pid) {
+      try { process.kill(-k.pid, 'SIGKILL'); return; } catch (err) { if (err.code === 'ESRCH') return; }
+    }
+    try { k.kill('SIGKILL'); } catch {}
+  };
   return {
+    runId,
     play(w, game) {
-      kids[w] ??= fork(fileURLToPath(import.meta.url), [dir], { env: { ...process.env, CUP_WORKER: container ? 'container' : 'process' } });
+      kids[w] ??= fork(fileURLToPath(import.meta.url), [dir], {
+        env: { ...process.env, CUP_WORKER: container ? 'container' : 'process', CUP_RUN_ID: runId },
+        detached: !container && process.platform !== 'win32',
+      });
       const kid = kids[w];
       return new Promise((ok, bad) => {
         const done = m => { kid.off('exit', died); m.error ? bad(new Error(m.error)) : ok(m); };
         const died = (code, signal) => { kid.off('message', done); kids[w] = null; bad(new Error(`worker stopped (${signal ?? code})`)); };
         kid.once('message', done); kid.once('exit', died);
-        kid.send(game.id, err => { if (err) kid.kill('SIGKILL'); });
+        kid.send(game.id, err => { if (err) killWorker(kid); });
       });
     },
-    close() { for (const k of kids) k?.kill('SIGKILL'); },
+    close() {
+      for (const k of kids) if (k) killWorker(k);
+      if (container) killRunContainers(runId);
+    },
   };
 }
 
 if (process.env.CUP_WORKER && process.argv[1] === fileURLToPath(import.meta.url)) {
   const cup = loadCup(process.argv[2]);
   const games = new Map(schedule(cup.entries.length, cup.gamesPerPairing).map(g => [g.id, g]));
-  const ready = cupPlayer(cup, { container: process.env.CUP_WORKER === 'container' });
+  const ready = cupPlayer(cup, { container: process.env.CUP_WORKER === 'container', runId: process.env.CUP_RUN_ID || null });
   ready.catch(() => {});
   process.on('message', async id => {
     try { process.send((await (await ready)(games.get(id))).record); } catch (err) { process.send({ error: err.message }); }

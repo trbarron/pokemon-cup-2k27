@@ -11,9 +11,9 @@ const boost = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
 const clamp = (x, lo, hi) => x < lo ? lo : x > hi ? hi : x;
 
 // Precomputed pure caches for speed (depend only on static Gen 3 dex data).
-const moveCache = new Map();
+const moveCache = Object.create(null);
 function moveInfo(id) {
-  let m = moveCache.get(id);
+  let m = moveCache[id];
   if (!m) {
     const raw = gen3.moves.get(id);
     const power = raw.id === 'return' || raw.id === 'frustration' ? 102 : raw.basePower;
@@ -23,29 +23,30 @@ function moveInfo(id) {
       priority: raw.priority, charge: !!raw.flags?.charge, selfdestruct: !!raw.selfdestruct,
       recoil: !!raw.recoil, target: raw.target,
     };
-    moveCache.set(id, m);
+    moveCache[id] = m;
   }
   return m;
 }
 
-const effCache = new Map();
+const effChart = Object.create(null);
+function singleEff(atk, def) {
+  let row = effChart[atk];
+  if (!row) row = effChart[atk] = Object.create(null);
+  let v = row[def];
+  if (v === undefined) v = row[def] = gen3.getImmunity(atk, def) ? 2 ** gen3.getEffectiveness(atk, def) : 0;
+  return v;
+}
 function typeMult(moveType, targetTypes, ability) {
   if ((moveType === 'Ground' && ability === 'levitate') || (moveType === 'Water' && ability === 'waterabsorb') ||
     (moveType === 'Electric' && ability === 'voltabsorb') || (moveType === 'Fire' && ability === 'flashfire')) return 0;
-  const key = `${moveType}|${targetTypes[0]}|${targetTypes[1] ?? ''}`;
-  let v = effCache.get(key);
-  if (v === undefined) {
-    v = gen3.getImmunity(moveType, targetTypes) ? 2 ** gen3.getEffectiveness(moveType, targetTypes) : 0;
-    effCache.set(key, v);
-  }
-  return v;
+  return targetTypes.length === 1 ? singleEff(moveType, targetTypes[0]) : singleEff(moveType, targetTypes[0]) * singleEff(moveType, targetTypes[1]);
 }
 
 // Realistic Gen 3 competitive stat estimator from public species base stats alone.
-const statCache = new Map();
+const statCache = Object.create(null);
 function compStats(mon) {
   if (mon.stats) return mon.stats;
-  let s = statCache.get(mon.species);
+  let s = statCache[mon.species];
   if (!s) {
     const b = gen3.species.get(mon.species).baseStats;
     const calc = (base, ev, nat = 1) => Math.floor((Math.floor(2 * base + 31 + ev / 4) + 5) * nat);
@@ -70,7 +71,7 @@ function compStats(mon) {
       spd: calc(b.spd, ev.spd, nat.spd ?? 1),
       spe: calc(b.spe, ev.spe, nat.spe ?? 1),
     };
-    statCache.set(mon.species, s);
+    statCache[mon.species] = s;
   }
   return s;
 }
@@ -417,22 +418,51 @@ function solveMatrix(U, nashW = 0.35, qreTemp = 5) {
     for (let i = 0; i < m; i++) rowPay[i] += U[i][c];
     for (let j = 0; j < n; j++) colPay[j] += U[r][j];
   }
-  let p = Array(m).fill(1 / m), q = Array(n).fill(1 / n);
+  const p = new Array(m).fill(1 / m), q = new Array(n).fill(1 / n);
+  const cVals = new Array(n), qRaw = new Array(n), rVals = new Array(m), pRaw = new Array(m);
   for (let it = 0; it < 12; it++) {
-    const cVals = Array.from({ length: n }, (_, j) => U.reduce((s, row, i) => s + p[i] * row[j], 0));
-    const minC = Math.min(...cVals);
-    const qRaw = cVals.map(v => Math.exp(clamp((minC - v) * qreTemp, -15, 0)));
-    const qSum = qRaw.reduce((a, b) => a + b, 0);
-    q = q.map((old, j) => 0.5 * old + 0.5 * (qRaw[j] / qSum));
-    const rVals = U.map(row => row.reduce((s, v, j) => s + q[j] * v, 0));
-    const maxR = Math.max(...rVals);
-    const pRaw = rVals.map(v => Math.exp(clamp((v - maxR) * qreTemp, -15, 0)));
-    const pSum = pRaw.reduce((a, b) => a + b, 0);
-    p = p.map((old, i) => 0.5 * old + 0.5 * (pRaw[i] / pSum));
+    let minC = Infinity;
+    for (let j = 0; j < n; j++) {
+      let s = 0;
+      for (let i = 0; i < m; i++) s += p[i] * U[i][j];
+      cVals[j] = s;
+      if (s < minC) minC = s;
+    }
+    let qSum = 0;
+    for (let j = 0; j < n; j++) {
+      const w = Math.exp(clamp((minC - cVals[j]) * qreTemp, -15, 0));
+      qRaw[j] = w;
+      qSum += w;
+    }
+    for (let j = 0; j < n; j++) q[j] = 0.5 * q[j] + 0.5 * (qRaw[j] / qSum);
+    let maxR = -Infinity;
+    for (let i = 0; i < m; i++) {
+      const row = U[i];
+      let s = 0;
+      for (let j = 0; j < n; j++) s += q[j] * row[j];
+      rVals[i] = s;
+      if (s > maxR) maxR = s;
+    }
+    let pSum = 0;
+    for (let i = 0; i < m; i++) {
+      const w = Math.exp(clamp((rVals[i] - maxR) * qreTemp, -15, 0));
+      pRaw[i] = w;
+      pSum += w;
+    }
+    for (let i = 0; i < m; i++) p[i] = 0.5 * p[i] + 0.5 * (pRaw[i] / pSum);
   }
-  const qMix = q.map((qj, j) => nashW * (colCnt[j] / ITERS) + (1 - nashW) * qj);
-  const rowScores = U.map(row => row.reduce((s, v, j) => s + qMix[j] * v, 0));
-  return { val: Math.max(...rowScores), rowScores };
+  const qMix = qRaw;
+  for (let j = 0; j < n; j++) qMix[j] = nashW * (colCnt[j] / ITERS) + (1 - nashW) * q[j];
+  const rowScores = rVals;
+  let val = -Infinity;
+  for (let i = 0; i < m; i++) {
+    const row = U[i];
+    let s = 0;
+    for (let j = 0; j < n; j++) s += qMix[j] * row[j];
+    rowScores[i] = s;
+    if (s > val) val = s;
+  }
+  return { val, rowScores };
 }
 
 function prunedActs(st, isFoe) {

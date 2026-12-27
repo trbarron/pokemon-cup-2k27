@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Ledger, loadCup, lock, publish, schedule, standings } from '../src/organizer.js';
+import { Ledger, fingerprint, loadCup, lock, publish, schedule, standings } from '../src/organizer.js';
 import { cupPlayer } from '../src/cup-player.js';
 
 const entry = (name, bot = 'random', squad = 'Kanto') => ({ name, bot, squad });
@@ -125,4 +125,39 @@ test('a crash replays the game on the same dice and the same model answers, and 
   const shaky = await (await cupPlayer(cup, { provider: async r => { if (++calls === 7) throw Object.assign(new Error('gone'), { fatal: true, crashed: true }); return provider(r); } }))(game);
   assert.equal(shaky.record.crashes[0] + shaky.record.crashes[1], 1); assert.equal(shaky.record.forfeit, null);
   assert.deepEqual([shaky.record.winner, shaky.record.turns, shaky.record.picked], [calm.record.winner, calm.record.turns, calm.record.picked]);
+});
+test('standings can be read while cup.lock is held', async () => {
+  const d = cupDir();
+  assert.equal((await cli('run', d).done).code, 0);
+  const release = lock(join(d, 'cup.lock'));
+  try {
+    const r = await cli('standings', d).done;
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /6 of 6 games/);
+  } finally { release(); }
+});
+test('cup check keeps models off by default and validates audit percent', async () => {
+  const d = cupDir({ models: { maxSpendUsd: 50 } });
+  const check = await cli('check', d).done;
+  assert.equal(check.code, 0, check.out);
+  assert.match(check.out, /models off for check/);
+  const d2 = cupDir();
+  assert.equal((await cli('run', d2).done).code, 0);
+  for (const bad of ['0', 'abc', '150']) {
+    const r = await cli('audit', d2, bad).done;
+    assert.equal(r.code, 1, bad);
+    assert.match(r.out, /audit percent/);
+  }
+});
+test('adding an unrelated .py file to bots/ does not change fingerprint', () => {
+  const d = cupDir({ entries: [entry('Ann1'), entry('Bob1', 'maxdamage')] });
+  const cup = loadCup(d);
+  const before = fingerprint(cup);
+  const stray = resolve('bots/__tmp_unrelated_fingerprint_test__.py');
+  writeFileSync(stray, '# unrelated\n');
+  try {
+    assert.equal(fingerprint(cup), before);
+  } finally {
+    rmSync(stray, { force: true });
+  }
 });

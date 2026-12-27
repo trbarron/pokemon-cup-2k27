@@ -23,7 +23,7 @@ class StarterStan:
                     return 0
                 score = cup.best_damage(mon, g.foe_active) - cup.best_damage(g.foe_active, mon)
                 return score if g.phase == "switch" else score - 0.6  # switching costs a turn
-            move = g.active.moves[i]
+            move = "struggle" if kind == cup.STRUGGLE else g.active.moves[i]
             return cup.damage(g.active, g.foe_active, move) * cup.accuracy(move)
 
         return max(g.legal_actions, key=value)

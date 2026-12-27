@@ -22,12 +22,12 @@ import json as _json
 import os as _os
 
 __all__ = [
-    "USE_MOVE", "SWITCH", "PICK_TEAM", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
+    "USE_MOVE", "SWITCH", "PICK_TEAM", "STRUGGLE", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
     "damage", "accuracy", "effectiveness", "speed", "outspeeds", "best_damage", "likely_moves", "sandbox",
     "ask_large", "ask_small", "ask_jev", "calls_left",
 ]
 
-USE_MOVE, SWITCH, PICK_TEAM = 0, 1, 2
+USE_MOVE, SWITCH, PICK_TEAM, STRUGGLE = 0, 1, 2, 3
 
 
 class MoveInfo:
@@ -50,6 +50,12 @@ class MoveInfo:
         self.status = data.get("status")      # what a status move does to its target, such as "par" or "slp"
         self.heals = data.get("heals", False)
 
+    def __eq__(self, other):
+        return isinstance(other, MoveInfo) and self.id == other.id
+
+    def __hash__(self):
+        return hash(self.id)
+
     def __repr__(self):
         return f"MoveInfo({self.name})"
 
@@ -68,6 +74,8 @@ _PHYSICAL = {"Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", 
 class Pokemon:
     """One Pokemon. For the opponent, hp, max_hp, stats and pp are None, moves lists only what
     has been revealed, and item and ability are None until known (item is "" once lost)."""
+
+    __hash__ = None
 
     def __init__(self, d, side, state):
         self._state = state  # for the weather
@@ -96,6 +104,8 @@ class Pokemon:
 
 class BattleState:
     """What one side can see. A fresh copy is built for every decision, so changing it is harmless."""
+
+    __hash__ = None
 
     def __init__(self, d):
         self._id = d["id"]

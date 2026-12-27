@@ -46,6 +46,8 @@ class SweeperSue:
             kind, i = action
             if kind == cup.SWITCH:
                 return self.switch_value(g, g.team[i])
+            if kind == cup.STRUGGLE:
+                return 0 if g.foe_active is None else cup.damage(g.active, g.foe_active, "struggle") / max(0.01, g.foe_active.hp_pct / 100)
             return self.move_value(g, i)
 
         return max(g.legal_actions, key=value)

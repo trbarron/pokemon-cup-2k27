@@ -13,7 +13,7 @@ Do these steps in sequence. The sections below give the details.
    npm run pokemon:queue -- pull ~/cups/2k27
    ```
 
-3. In this repository, check the cup. Tell each author about a problem with their entry:
+3. In this repository, check the cup. Model calls stay off unless you add `--live-models`. Tell each author about a problem with their entry:
 
    ```sh
    npm run cup -- check ~/cups/2k27
@@ -73,7 +73,7 @@ Use the same option each time for one cup. The organizer does not mix the two ty
 
 | Command | Result |
 |---|---|
-| `npm run cup -- standings cups/example` | Shows the current standings |
+| `npm run cup -- standings cups/example` | Shows the current standings. You can run this while a cup runs |
 | `npm run cup -- replay cups/example 0-1-0` | Replays one game and saves the Showdown log |
 
 ## Playoff

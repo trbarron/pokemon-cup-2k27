@@ -60,6 +60,15 @@ export class ModelDesk {
   }
 }
 
+/** Deterministic stand-in for local testing with --mock-models. Enforces budgets and byte limits via ModelDesk. */
+export function mockProvider() {
+  return async request => {
+    const tokens = [Math.ceil(Buffer.byteLength(request.prompt + request.system + (request.options ?? []).join('')) / BYTES_PER_TOKEN), request.kind === 'jev' ? 0 : 16];
+    if (request.kind === 'jev') return { answer: { index: 0, confidence: 0.75 }, tokens, usd: 0 };
+    return { answer: `mock ${request.kind} response (${request.company})`, tokens, usd: 0 };
+  };
+}
+
 /**
  * Calls the real models. Resolves to { answer, tokens, usd }, with `why` when there is no answer.
  * What a bot can cause, such as a refusal or a blocked prompt, costs it the call. Anything else that

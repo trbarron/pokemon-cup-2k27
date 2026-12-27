@@ -47,7 +47,7 @@ SAFE_BUILTIN_NAMES = [
     "abs", "all", "any", "bin", "bool", "bytearray", "bytes", "callable",
     "chr", "classmethod", "complex", "dict", "divmod", "enumerate", "filter",
     "float", "format", "frozenset", "hash", "hex",
-    "id", "int", "isinstance", "issubclass", "iter", "len", "list", "map",
+    "int", "isinstance", "issubclass", "iter", "len", "list", "map",
     "max", "min", "next", "object", "oct", "ord", "pow", "print", "property",
     "range", "repr", "reversed", "round", "set", "slice", "sorted",
     "staticmethod", "str", "sum", "super", "tuple", "type", "zip",
@@ -135,18 +135,50 @@ class _SeededRandom(_random.Random):
         super().seed(_random.getrandbits(64) if a is None else a, version)
 
 
+def _safe_attrgetter(orig):
+    def attrgetter(*attrs):
+        for attr in attrs:
+            if not isinstance(attr, str) or any(_is_dunder_name(p) for p in attr.split(".")):
+                raise AttributeError(f"dunder attribute access ({attr!r}) is not allowed")
+        return orig(*attrs)
+    return attrgetter
+
+
+def _safe_methodcaller(orig):
+    def methodcaller(name, /, *args, **kwargs):
+        if _is_dunder_name(name):
+            raise AttributeError(f"dunder attribute access ({name!r}) is not allowed")
+        return orig(name, *args, **kwargs)
+    return methodcaller
+
+
 def _public_proxy(mod_name):
     """Read-only view of a stdlib module. Private names and nested modules are
-    dropped, so random._os or collections._sys can't be used to escape."""
+    dropped (after resolving lazy imports), so random._os or hashlib.io can't escape."""
     mod = importlib.import_module(mod_name)
-    exports = {
-        n: v for n, v in vars(mod).items()
-        if not n.startswith("_") and not isinstance(v, types.ModuleType)
-    }
+    exports = {}
+    for n in list(vars(mod)):
+        if n.startswith("_"):
+            continue
+        v = getattr(mod, n)
+        if isinstance(v, types.ModuleType):
+            continue
+        exports[n] = v
     if mod_name == "random":
         exports.pop("SystemRandom", None)
+        exports.pop("main", None)
         exports["Random"] = _SeededRandom
         exports["seed"] = lambda a=None, version=2: _random.seed(_random.getrandbits(64) if a is None else a, version)
+    elif mod_name == "operator":
+        if "attrgetter" in exports:
+            exports["attrgetter"] = _safe_attrgetter(exports["attrgetter"])
+        if "methodcaller" in exports:
+            exports["methodcaller"] = _safe_methodcaller(exports["methodcaller"])
+    elif mod_name == "string":
+        exports.pop("Formatter", None)
+    elif mod_name == "typing":
+        exports.pop("evaluate_forward_ref", None)
+        exports.pop("get_type_hints", None)
     exports["__all__"] = [n for n in getattr(mod, "__all__", exports) if n in exports]
     if mod_name == "collections":
         exports["abc"] = _public_proxy("collections.abc")
@@ -160,8 +192,10 @@ def _safe_game_proxy():
 
 def _safe_playerinterface_proxy():
     class _BotPlayerInterface:
-        def move(self):
-            raise NotImplementedError("Should have implemented this")
+        """Base class for Pokémon Cup bots. Subclass this and implement move(self, g)."""
+
+        def move(self, g=None):
+            raise NotImplementedError("Subclasses must implement move(self, g)")
 
     return _ReadOnlyModule("playerinterface", {"PlayerInterface": _BotPlayerInterface})
 
@@ -290,17 +324,28 @@ class TimedBot:
     """
 
     def __init__(self, cls, clock_s=25.0):
-        self._wants_player, bound = {}, False
+        self._wants_player, self._bound, need_instance = {}, {}, False
         for name in ("pick", "move"):
             method = getattr(cls, name, None)
             if method is None:
                 continue  # without pick(), the engine's first choice is used
-            names = list(inspect.signature(method).parameters)
-            bound = names[:1] == ["self"] or len(names) == 3
-            self._wants_player[name] = len(names) - bound == 2
-            if len(names) - bound not in (1, 2):
+            raw = inspect.getattr_static(cls, name)
+            pos = [
+                p for p in inspect.signature(method).parameters.values()
+                if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
+            req = [p for p in pos if p.default is inspect.Parameter.empty]
+            is_bound = not isinstance(raw, (staticmethod, classmethod)) and (
+                (bool(pos) and pos[0].name == "self") or len(req) == 3
+            )
+            arity = (len(req) if req else len(pos)) - is_bound
+            if arity not in (1, 2):
                 raise ValueError(f"{name}() must be {name}(self, g)")
-        self._target = cls() if bound else cls
+            self._wants_player[name] = arity == 2
+            self._bound[name] = is_bound
+            need_instance = need_instance or is_bound
+        self._cls = cls
+        self._target = cls() if need_instance else cls
         self.clock = clock_s  # seconds left; worker.py stops it during model calls
         self.timeouts = 0
 
@@ -324,7 +369,8 @@ class TimedBot:
         # eat a single-shot alarm and keep running indefinitely.
         signal.setitimer(signal.ITIMER_REAL, self.clock, 0.05)
         try:
-            ask = getattr(self._target, name)
+            target = self._target if self._bound[name] else self._cls
+            ask = getattr(target, name)
             result = ask(player, g) if self._wants_player[name] else ask(g)
             if timed_out:
                 raise MoveTimeout()

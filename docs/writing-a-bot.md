@@ -82,8 +82,9 @@ Return one item from `g.legal_actions`. Each item is a list of integers.
 |---|---|
 | `[0, i]` | Use move `i` from `g.active.moves` |
 | `[1, i]` | Switch to `g.team[i]` |
+| `[3, 0]` | Use Struggle (when all moves have 0 PP) |
 
-You can write `cup.USE_MOVE` and `cup.SWITCH` for 0 and 1.
+You can write `cup.USE_MOVE`, `cup.SWITCH` and `cup.STRUGGLE` for 0, 1 and 3.
 
 The sequence of `g.team` can change between turns. Use `species` to find a Pokémon.
 
@@ -270,6 +271,8 @@ The model sees only the text that you send. The time for an answer does not use 
 
 Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off when you use `cup.py`.
 
+To test prompts and size limits without a key, add `--mock-models` to `npm run check-bot` or `npm run play`.
+
 [The rules](../RULES.md) give the size limits.
 
 ## Example strategy
@@ -294,11 +297,12 @@ Your bot must accept `None`. A call gives `None` when no calls remain, when the 
 
 - **Size.** One file, with a maximum size of 512 KB.
 - **Clock.** 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
+- **Load limit.** A bot file has 5 seconds to load.
 - **Errors.** If your bot has an error or gives an illegal answer, the engine plays the first legal choice for that decision.
 - **Crashes.** The memory limit is 512 MB. If your bot uses more, its process stops, and the game starts again. The third crash loses the game.
 - **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
-- **Not available.** Files, the network, `time`, `eval`, `exec` and names such as `__class__`.
-- **Same result each time.** The engine sets the seed for `random`. Your bot cannot read the clock. To limit a search, count the steps. 25 seconds is about 10,000 steps.
+- **Not available.** Files, the network, `time`, `id`, `eval`, `exec` and names such as `__class__`.
+- **Same result each time.** The engine sets the seed for `random`. Your bot cannot read the clock. `g` does not show the clock time of either side. `Pokemon` and `BattleState` do not work in sets. Use `species` as the key. To limit a search, count the steps. 25 seconds is about 10,000 steps.
 
 ## House bots
 

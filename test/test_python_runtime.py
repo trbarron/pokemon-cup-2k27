@@ -801,3 +801,62 @@ def test_sanitize_action_and_timed_bot_signatures_and_timeouts():
         sandbox.TimedBot(BadSig0)
     with pytest.raises(ValueError):
         sandbox.TimedBot(BadSig3)
+
+
+def test_sandbox_hardening_hashing_struggle_and_mixed_signatures(monkeypatch):
+    monkeypatch.setitem(sys.modules, "pokemoncup", cup)
+    assert cup.STRUGGLE == 3
+    assert sandbox._safe_game_proxy().STRUGGLE == 3
+    assert "id" not in sandbox.SAFE_BUILTIN_NAMES
+
+    op_proxy = sandbox._public_proxy("operator")
+    assert op_proxy.attrgetter("x")(type("O", (), {"x": 7})()) == 7
+    with pytest.raises(AttributeError, match="dunder"):
+        op_proxy.attrgetter("__globals__")
+    with pytest.raises(AttributeError, match="dunder"):
+        op_proxy.attrgetter("a.f_globals")
+    with pytest.raises(AttributeError, match="dunder"):
+        op_proxy.methodcaller("__subclasses__")
+
+    for mod_name, banned in [
+        ("string", "Formatter"),
+        ("random", "main"),
+        ("typing", "evaluate_forward_ref"),
+        ("typing", "get_type_hints"),
+        ("hashlib", "io"),
+    ]:
+        proxy = sandbox._public_proxy(mod_name)
+        assert not hasattr(proxy, banned), f"{mod_name}.{banned} leaked"
+
+    st = _state()
+    assert hash(cup.MOVES["surf"]) == hash(cup.MoveInfo("surf", {"name": "Surf", "type": "Water", "category": "Special", "power": 95, "accuracy": 1, "priority": 0, "pp": 15, "description": ""}))
+    assert cup.MOVES["surf"] == cup.MoveInfo("surf", {"name": "Surf", "type": "Water", "category": "Special", "power": 95, "accuracy": 1, "priority": 0, "pp": 15, "description": ""})
+    with pytest.raises(TypeError):
+        hash(st)
+    with pytest.raises(TypeError):
+        hash(st.team[0])
+
+    # Default keyword args + mixed staticmethod pick() and bound self move()
+    class Mixed:
+        def __init__(self):
+            self.seen = 0
+
+        @staticmethod
+        def pick(g):
+            return [0, 1, 2, 3]
+
+        def move(self, g, depth=2):
+            self.seen += depth
+            return [0, self.seen - 2]
+
+    tb = sandbox.TimedBot(Mixed, clock_s=2.0)
+    assert tb.move(0, _state(phase="teampreview")) == [2, 0, 1, 2, 3]
+    assert tb.move(0, _state(phase="move")) == [0, 0]
+    assert tb.move(0, _state(phase="move")) == [0, 2]
+
+    class ClassMethodMove:
+        @classmethod
+        def move(cls, g):
+            return g.legal_actions[0]
+
+    assert sandbox.TimedBot(ClassMethodMove, clock_s=2.0).move(0, _state(phase="move")) == [0, 0]

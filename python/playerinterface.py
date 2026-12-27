@@ -1,5 +1,6 @@
-class PlayerInterface():
-    """Some description that tells you it's abstract,
-    often listing the methods you're expected to supply."""
-    def move( self ):
-        raise NotImplementedError( "Should have implemented this" )
+class PlayerInterface:
+    """Base class for Pokémon Cup bots. Subclass this and implement move(self, g)."""
+
+    def move(self, g=None):
+        """Return one legal action from g.legal_actions."""
+        raise NotImplementedError("Subclasses must implement move(self, g)")

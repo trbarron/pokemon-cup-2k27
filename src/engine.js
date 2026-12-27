@@ -1,11 +1,12 @@
 // Runs one match. Bots only ever see buildView() output and a sandbox built from it plus public guesses.
 import { createHash } from 'node:crypto';
 import { Battle, Dex, Teams, Pokemon, PRNG, gen3 } from './dex.js';
-import { FORMAT, PICK } from './pool.js';
+import { PICK } from './pool.js';
 import { History } from './history.js';
 import scout from '../data/scout.json' with { type: 'json' };
 
-const format = Dex.formats.get(FORMAT, true);
+// Squad validation uses the full FORMAT in src/sets.js; battles only need Team Preview and Picked Team Size.
+const format = Dex.formats.get(`gen3ou@@@Team Preview,Picked Team Size = ${PICK}`, true);
 export const SCOUT = scout;
 export const MAX_TURNS = 100;
 const SIDES = ['p1', 'p2'];
@@ -48,6 +49,10 @@ class Reveals {
       } else if (p[1] === '-item') mon.item = Dex.toID(p[3]);
       else if (p[1] === '-enditem') mon.item = '';
       else if (p[1] === '-ability') mon.ability = Dex.toID(p[3]);
+      else if (p[1] === '-activate' || p[1] === '-block') {
+        const act = /^(item|ability): (.+)$/.exec(p[3] ?? '');
+        if (act) mon[act[1]] = Dex.toID(act[2]);
+      }
       const owner = of ? this.get(of[1], of[2]) : mon;
       const why = /^\[from\] ?(item|ability): (.+)$/.exec(from);
       if (why && p[1] !== '-enditem') owner[why[1]] = Dex.toID(why[2]);
@@ -136,74 +141,91 @@ export function legalChoices(side) {
  * A sandbox for look-ahead, holding one guess at the hidden information. The foe's unseen picks, moves,
  * items and stats are guessed, and sleep and confusion timers are resampled. Call again for another guess.
  */
-export function makeSandbox(battle, me, reveals, rng, foeRoster) {
-  const { log, inputLog, messageLog } = battle;
-  battle.log = []; battle.inputLog = []; battle.messageLog = [];
+export function makeSandbox(battle, me, reveals, rng, foeRoster, snapshot = null) {
   let copy;
-  try { copy = Battle.fromJSON(battle.toJSON()); } finally { Object.assign(battle, { log, inputLog, messageLog }); }
-  copy.prng = new PRNG(seedOf(rng));
-  const foe = copy.sides[1 - me];
-  const unseen = foeRoster.filter(n => !reveals.get(foe.id, n).out);
-  rng.shuffle(unseen);
-  foe.pokemon.forEach((old, i) => {
-    const seen = reveals.get(foe.id, old.name);
-    const name = seen.out ? old.name : unseen.pop();
-    const known = seen.out ? seen : { moves: [], item: null, ability: null };
-    const abilities = Object.values(gen3.species.get(name).abilities);
-    const guess = [...known.moves, ...SCOUT[name].filter(m => !known.moves.includes(m))].slice(0, 4);
-    const set = { name, species: name, level: 100, nature: 'Serious', item: '', ability: rng.sample(abilities), gender: seen.out ? old.gender : '',
-      moves: guess, evs: { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } };
-    if (!seen.out) {
-      const p = new Pokemon(set, foe);
-      p.position = i;
-      foe.team[foe.team.indexOf(old.set)] = p.set;
-      foe.pokemon[i] = p;
-      return;
-    }
-    const hpPct = Math.ceil(100 * old.hp / old.maxhp) / 100; // players only see a rounded percentage
-    old.baseMoveSlots = guess.map(id => {
-      const m = gen3.moves.get(id);
-      return { move: m.name, id: m.id, pp: m.pp, maxpp: m.pp, target: m.target, disabled: false, disabledSource: '', used: false };
+  if (snapshot) {
+    copy = Battle.fromJSON(snapshot);
+  } else {
+    const { log, inputLog, messageLog } = battle;
+    battle.log = []; battle.inputLog = []; battle.messageLog = [];
+    try { copy = Battle.fromJSON(battle.toJSON()); } finally { Object.assign(battle, { log, inputLog, messageLog }); }
+  }
+  let foeView, template;
+  try {
+    copy.prng = new PRNG(seedOf(rng));
+    const foe = copy.sides[1 - me];
+    const unseen = foeRoster.filter(n => !reveals.get(foe.id, n).out);
+    rng.shuffle(unseen);
+    foe.pokemon.forEach((old, i) => {
+      const seen = reveals.get(foe.id, old.name);
+      const name = seen.out ? old.name : unseen.pop();
+      const known = seen.out ? seen : { moves: [], item: null, ability: null };
+      const abilities = Object.values(gen3.species.get(name).abilities);
+      const guess = [...known.moves, ...SCOUT[name].filter(m => !known.moves.includes(m))].slice(0, 4);
+      const set = { name, species: name, level: 100, nature: 'Serious', item: '', ability: rng.sample(abilities), gender: seen.out ? old.gender : '',
+        moves: guess, evs: { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } };
+      if (!seen.out) {
+        const p = new Pokemon(set, foe);
+        p.position = i;
+        foe.team[foe.team.indexOf(old.set)] = p.set;
+        foe.pokemon[i] = p;
+        return;
+      }
+      const hpPct = Math.ceil(100 * old.hp / old.maxhp) / 100; // players only see a rounded percentage
+      old.baseMoveSlots = guess.map(id => {
+        const m = gen3.moves.get(id);
+        return { move: m.name, id: m.id, pp: m.pp, maxpp: m.pp, target: m.target, disabled: false, disabledSource: '', used: false };
+      });
+      old.moveSlots = old.baseMoveSlots.slice();
+      // Nobody announces the type of a Hidden Power, so it is a guess too.
+      if (guess.includes('hiddenpower')) { old.hpType = old.baseHpType = rng.sample(HIDDEN_POWER_TYPES); old.hpPower = old.baseHpPower = 70; }
+      if (known.item === null) old.item = '';
+      if (!known.ability) old.ability = old.baseAbility = Dex.toID(set.ability);
+      old.happiness = 255;
+      const stats = copy.spreadModify(old.species.baseStats, set);
+      old.maxhp = old.baseMaxhp = stats.hp;
+      if (!old.fainted) old.hp = Math.max(1, Math.ceil(hpPct * stats.hp));
+      if (old.volatiles.substitute) old.volatiles.substitute.hp = Math.floor(stats.hp / 4);
+      for (const k of ['hp', 'atk', 'def', 'spa', 'spd', 'spe']) old.storedStats[k] = old.baseStoredStats[k] = stats[k];
+      old.speed = old.storedStats.spe;
     });
-    old.moveSlots = old.baseMoveSlots.slice();
-    // Nobody announces the type of a Hidden Power, so it is a guess too.
-    if (guess.includes('hiddenpower')) { old.hpType = old.baseHpType = rng.sample(HIDDEN_POWER_TYPES); old.hpPower = old.baseHpPower = 70; }
-    if (known.item === null) old.item = '';
-    if (!known.ability) old.ability = old.baseAbility = Dex.toID(set.ability);
-    const stats = copy.spreadModify(old.species.baseStats, set);
-    old.maxhp = old.baseMaxhp = stats.hp;
-    if (!old.fainted) old.hp = Math.max(1, Math.ceil(hpPct * stats.hp));
-    for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) old.storedStats[k] = old.baseStoredStats[k] = stats[k];
-    old.speed = old.storedStats.spe;
-  });
-  const requestState = copy.requestState;
-  for (const s of copy.sides) s.clearChoice();
-  copy.makeRequest(requestState);
-  const rosters = copy.sides.map(rosterOf);
-  const look = (b, k) => buildView(b, k, SEE_ALL, rosters[1 - k]);
-  const state = copy.toJSON();
-  state.formatid = 'gen3ou'; // same battle rules without re-reading our pool list on every copy
-  const template = JSON.stringify(state);
+    const requestState = copy.requestState;
+    for (const s of copy.sides) s.clearChoice();
+    copy.makeRequest(requestState);
+    const rosters = copy.sides.map(rosterOf);
+    const look = (b, k) => buildView(b, k, SEE_ALL, rosters[1 - k]);
+    foeView = look(copy, 1 - me);
+    const state = copy.toJSON();
+    state.formatid = 'gen3ou'; // same battle rules without re-reading our pool list on every copy
+    template = JSON.stringify(state);
+  } finally {
+    copy.destroy();
+  }
+  const look = (b, k) => buildView(b, k, SEE_ALL, b.sides.map(rosterOf)[1 - k]);
   return {
     newSeed: () => seedOf(rng),
-    foeView: look(copy, 1 - me),
+    foeView,
     /** Plays one choice per side and returns my resulting view. Reuse a seed to compare options on the same dice.
      *  With a policy, both sides then play on for extraTurns before the view is taken. */
     step(myChoice, foeChoice, seed = seedOf(rng), policy = null, extraTurns = 0) {
       const b = Battle.fromJSON(template);
-      b.prng = new PRNG(seed);
-      for (const s of b.sides) for (const p of s.pokemon) resampleTimers(p, b.prng);
-      const ok = b.sides[me].choose(myChoice) && (foeChoice == null || b.sides[1 - me].choose(foeChoice));
-      if (!ok || !b.allChoicesDone()) return null;
-      b.commitChoices();
-      const stop = b.turn + extraTurns;
-      for (let guard = 0; policy && !b.ended && b.turn < stop && guard < 40; guard++) {
-        const views = [0, 1].map(k => b.sides[k].activeRequest?.wait || b.sides[k].isChoiceDone() ? null : look(b, k));
-        views.forEach((v, k) => { if (v && !b.sides[k].choose(v.legal[policy(v)]?.choice ?? 'default')) { b.sides[k].clearChoice(); b.sides[k].autoChoose(); } });
-        if (!b.allChoicesDone()) break;
+      try {
+        b.prng = new PRNG(seed);
+        for (const s of b.sides) for (const p of s.pokemon) resampleTimers(p, b.prng);
+        const ok = b.sides[me].choose(myChoice) && (foeChoice == null || b.sides[1 - me].choose(foeChoice));
+        if (!ok || !b.allChoicesDone()) return null;
         b.commitChoices();
+        const stop = b.turn + extraTurns;
+        for (let guard = 0; policy && !b.ended && b.turn < stop && guard < 40; guard++) {
+          const views = [0, 1].map(k => b.sides[k].activeRequest?.wait || b.sides[k].isChoiceDone() ? null : look(b, k));
+          views.forEach((v, k) => { if (v && !b.sides[k].choose(v.legal[policy(v)]?.choice ?? 'default')) { b.sides[k].clearChoice(); b.sides[k].autoChoose(); } });
+          if (!b.allChoicesDone()) break;
+          b.commitChoices();
+        }
+        return look(b, me);
+      } finally {
+        b.destroy();
       }
-      return look(b, me);
     },
   };
 }
@@ -224,7 +246,10 @@ export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns =
   // A bot with open() gets a fresh player for each match, such as a Python process.
   const players = [];
   try {
-    for (const [i, b] of bots.entries()) players.push(b.open ? await b.open(i, models[i], replays[i]) : b);
+    const opened = await Promise.allSettled(bots.map(async (b, i) => b.open ? b.open(i, models[i], replays[i]) : b));
+    for (const r of opened) if (r.status === 'fulfilled') players.push(r.value);
+    const failed = opened.find(r => r.status === 'rejected');
+    if (failed) throw failed.reason;
     const result = await runMatch({ seed, teams, bots: players, keepLog, maxTurns, onEvent });
     result.stats.forEach((s, i) => { s.clockUsed = players[i].clockUsed?.() ?? s.ms / 1000; s.outAt = players[i].outAt?.() ?? null; });
     return result;
@@ -248,7 +273,16 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
     needs: [0, 1].filter(k => !battle.ended && battle.sides[k].activeRequest && !battle.sides[k].activeRequest.wait), ...extra }));
   emit?.('start');
   while (!battle.ended && battle.turn <= maxTurns) {
-    reveals.update(battle); history.update(battle);
+    reveals.update(battle);
+    let snapshot = null;
+    const getSnapshot = () => {
+      if (snapshot === null) {
+        const { log, inputLog, messageLog } = battle;
+        battle.log = []; battle.inputLog = []; battle.messageLog = [];
+        try { snapshot = JSON.stringify(battle.toJSON()); } finally { Object.assign(battle, { log, inputLog, messageLog }); }
+      }
+      return snapshot;
+    };
     const picks = await Promise.all([0, 1].map(async me => {
       const req = battle.sides[me].activeRequest;
       if (!req || req.wait || battle.sides[me].isChoiceDone()) return null;
@@ -260,7 +294,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
       try {
         if (view.legal.length > 1) {
           const rng = rngFor(view);
-          index = await bots[me].decide(view, { rng, history: () => history.for(me), log: () => battle.log.slice(), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me]) });
+          index = await bots[me].decide(view, { rng, history: () => (history.update(battle), history.for(me)), log: () => battle.log.slice(), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me], getSnapshot()) });
         }
       } catch (err) {
         if (err?.fatal) throw Object.assign(err, err.crashed && { side: me }); // an outage or a crash: abandon the match, and play it again

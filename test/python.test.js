@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { playMatch } from '../src/engine.js';
-import { pythonBot, checkPythonBot } from '../src/python-bot.js';
+import { actionsOf, pythonBot, checkPythonBot } from '../src/python-bot.js';
 import { damage, speedOf, accuracy } from '../src/calc.js';
 import { bestHit } from '../bots/heuristic.js';
 import { PRNG, gen3 } from '../src/dex.js';
@@ -259,8 +260,66 @@ test('unsafe or broken files are rejected with a reason', async () => {
   await rejects(`#${'x'.repeat(525000)}\n${cls('return [0, 0]')}`, /too large/);
 });
 test('allowed modules do not leak their internals', async () => {
-  for (const expr of ['random._os', 'random.SystemRandom', 'collections._sys', 'statistics.sys', 'enum.sys', 'pokemoncup._call', 'pokemoncup._os'])
-    await rejects(`import random, collections, statistics, enum, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
+  for (const expr of ['random._os', 'random.SystemRandom', 'random.main', 'collections._sys', 'statistics.sys', 'enum.sys', 'hashlib.io', 'string.Formatter', 'typing.evaluate_forward_ref', 'pokemoncup._call', 'pokemoncup._os'])
+    await rejects(`import random, collections, statistics, enum, hashlib, string, typing, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
+  await rejects(`import operator, pokemoncup as cup\noperator.attrgetter("__globals__")(cup.damage)\n${cls('return [0, 0]')}`, /dunder/);
+  await rejects(`import operator\noperator.methodcaller("__subclasses__")(object)\n${cls('return [0, 0]')}`, /dunder/);
+  const r = await play(bot('return [0, id(1) % 2]'));
+  assert.ok(r.stats[0].errors >= 1);
+  assert.match(r.stats[0].lastError, /NameError.*'id'/);
+});
+test('Pokemon and BattleState are unhashable while MoveInfo hashes deterministically', async () => {
+  const r = await play(bot(`assert hash(cup.MOVES["surf"]) == hash(cup.MOVES["surf"])
+for obj in (g, g.team[0]):
+    try:
+        hash(obj)
+        assert False, "expected TypeError"
+    except TypeError:
+        pass
+return g.legal_actions[0]`));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+test('Struggle maps to [3, 0] and executes cleanly in a match', async () => {
+  const fakeView = {
+    mine: [{ species: 'Lapras', active: true, moves: [{ id: 'surf', pp: 0 }] }, { species: 'Blastoise', active: false, moves: [{ id: 'surf', pp: 10 }] }],
+    legal: [{ type: 'move', move: 'struggle', choice: 'move 1' }, { type: 'switch', species: 'Blastoise', choice: 'switch 2' }],
+  };
+  assert.deepEqual(actionsOf(fakeView), [[3, 0], [1, 1]]);
+  const t1 = [{ name: 'Lapras', species: 'Lapras', ability: 'Water Absorb', item: '', nature: 'Modest', evs: { hp: 252, atk: 0, def: 0, spa: 0, spd: 252, spe: 0 }, moves: ['Fire Blast'] }, ...team(TEAMS.Kanto).slice(1)];
+  const t2 = [{ name: 'Arcanine', species: 'Arcanine', ability: 'Flash Fire', item: '', nature: 'Bold', evs: { hp: 252, atk: 0, def: 252, spa: 0, spd: 0, spe: 0 }, moves: ['Splash'] }, ...team(TEAMS.Power).slice(1)];
+  const seenStruggle = [];
+  const p = bot(`for a in g.legal_actions:
+    if a[0] == cup.STRUGGLE:
+        return a
+return g.legal_actions[0]`);
+  const spyBot = await pythonBot(p);
+  const origOpen = spyBot.open.bind(spyBot);
+  const wrapped = { name: spyBot.name, async open(player, models, replay) {
+    const inner = await origOpen(player, models, replay);
+    return { name: inner.name, close: () => inner.close(), async decide(v, ctx) {
+      if (v.legal.some(o => o.move === 'struggle')) seenStruggle.push(actionsOf(v));
+      return inner.decide(v, ctx);
+    } };
+  } };
+  const r = await playMatch({ seed: '4,5,6,7', teams: [t1, t2], bots: [wrapped, { name: 'stay', decide: () => 0 }] });
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+  assert.ok(seenStruggle.length > 0 && seenStruggle[0].some(a => a[0] === 3 && a[1] === 0));
+});
+test('check-bot --mock-models tests a model-calling bot and its replay tape', async () => {
+  const p = file(`import pokemoncup as cup
+class MockUser:
+    def move(self, g):
+        if cup.calls_left("jev") > 0 and len(g.legal_actions) > 1:
+            ans = cup.ask_jev("pick", [str(a) for a in g.legal_actions])
+            if ans is not None:
+                return g.legal_actions[ans[0]]
+        if cup.calls_left("small") > 0:
+            assert cup.ask_small("hi") is not None
+        return g.legal_actions[0]
+`);
+  const out = await new Promise((ok, bad) => execFile('node', ['scripts/check-bot.js', p, 'Kanto', '--mock-models'], (err, stdout, stderr) => err ? bad(new Error(stdout + stderr)) : ok(stdout)));
+  assert.match(out, /mock models on/);
+  assert.match(out, /replays identically/);
 });
 test('ordinary Python still works inside the sandbox', async () => {
   const r = await play(file(`from __future__ import annotations

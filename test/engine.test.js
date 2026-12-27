@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playMatch, rngFor } from '../src/engine.js';
+import { PRNG } from '../src/dex.js';
 import { SETS, TEAMS, team } from '../src/sets.js';
 import random from '../bots/random.js';
 import heuristic from '../bots/heuristic.js';
@@ -140,4 +141,90 @@ test('Hidden Power Fire uses legal Gen 3 IVs in battle even when IVs are omitted
   squad[3] = { ...squad[3], moves: ['Thunderbolt', 'Hidden Power Fire', 'Thunder Wave', 'Brick Break'] };
   await playMatch({ seed: '1,2,3,4', maxTurns: 1, teams: [squad, team(TEAMS.Power)], bots: [watch, { name: 'first', decide: () => 0 }] });
   assert.equal(spe, 327); // Timid 252 Spe Raichu with 30 Spe IV, not illegal 31 Spe IV (328)
+});
+test('sandbox resets baseStoredStats.hp and substitute HP on seen foes', async () => {
+  // Both spreads have identical Speed and round to 76% public HP after Substitute against Splash,
+  // while differing in secret max HP / substitute HP (95 vs 80).
+  const makeFoe = evs => team(TEAMS.Kanto).map((s, i) => i ? s : { ...s, evs, moves: ['Substitute', 'Flamethrower', 'Return', 'Crunch'] });
+  const spyTeam = team(TEAMS.Power).map((s, i) => i ? s : { ...s, moves: ['Splash'] });
+  const probe = async foeTeam => {
+    let out = null;
+    const foe = { name: 'foe', decide: v => v.phase === 'teampreview' ? 0 : v.turn === 1 ? v.legal.findIndex(o => o.move === 'substitute') : 0 };
+    const spy = { name: 'spy', decide(v, ctx) {
+      if (v.phase === 'move' && v.turn === 2 && !out) {
+        const box = ctx.sandbox(new PRNG('1,2,3,4'));
+        out = JSON.stringify([box.foeView.mine[0].stats, box.step(v.legal[0].choice, box.foeView.legal[0].choice, '1,2,3,4').foe]);
+      }
+      return 0;
+    } };
+    const r = await playMatch({ seed: '10,11,12,13', maxTurns: 3, teams: [spyTeam, foeTeam], bots: [spy, foe] });
+    assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+    return out;
+  };
+  const a = await probe(makeFoe({ hp: 248, atk: 0, def: 0, spa: 0, spd: 8, spe: 252 }));
+  const b = await probe(makeFoe({ hp: 0, atk: 0, def: 0, spa: 252, spd: 4, spe: 252 }));
+  assert.ok(a);
+  assert.equal(a, b);
+});
+test('calling sandbox() multiple times per decision uses independent seeds and leaves the match unchanged', async () => {
+  const quiet = { name: 'q', decide: () => 0 };
+  let checked = false;
+  const multi = { name: 'm', decide(v, ctx) {
+    if (v.phase === 'move' && !checked) {
+      checked = true;
+      const a1 = ctx.sandbox(new PRNG('1,2,3,4'));
+      const a2 = ctx.sandbox(new PRNG('1,2,3,4'));
+      const b = ctx.sandbox(new PRNG('9,8,7,6'));
+      assert.deepEqual(a1.foeView, a2.foeView);
+      assert.notDeepEqual(a1.foeView, b.foeView);
+      assert.deepEqual(
+        a1.step(v.legal[0].choice, a1.foeView.legal[0].choice, '5,6,7,8'),
+        a2.step(v.legal[0].choice, a2.foeView.legal[0].choice, '5,6,7,8'),
+      );
+      assert.ok(b.step(v.legal[0].choice, b.foeView.legal[0].choice, '5,6,7,8'));
+    }
+    return 0;
+  } };
+  const run = b => playMatch({ seed: '2,7,1,8', teams: teams(), bots: [b, quiet], keepLog: true });
+  const clean = r => r.log.filter(l => !l.startsWith('|t:|'));
+  const [rq, rm] = [await run(quiet), await run(multi)];
+  assert.ok(checked);
+  assert.equal(rm.stats[0].errors, 0, rm.stats[0].lastError);
+  assert.deepEqual(clean(rq), clean(rm));
+});
+test('playMatch opens bots concurrently and closes an opened bot if its sibling fails to open', async () => {
+  let started = 0, release;
+  const bothStarted = new Promise(r => { release = r; });
+  const makeBarrier = () => ({
+    name: 'b',
+    async open() {
+      if (++started === 2) release();
+      await Promise.race([bothStarted, new Promise((_, bad) => setTimeout(() => bad(new Error('open did not run in parallel')), 500))]);
+      return { name: 'b', decide: () => 0 };
+    },
+  });
+  const ok = await playMatch({ seed: '1,2,3,4', maxTurns: 1, teams: teams(), bots: [makeBarrier(), makeBarrier()] });
+  assert.equal(started, 2);
+  assert.equal(ok.stats[0].errors + ok.stats[1].errors, 0);
+
+  let closed = false;
+  const opener = { name: 'ok', async open() { return { name: 'ok', decide: () => 0, close() { closed = true; } }; } };
+  const broken = { name: 'bad', async open() { throw new Error('boom open'); } };
+  await assert.rejects(playMatch({ seed: '1,2,3,4', teams: teams(), bots: [opener, broken] }), /boom open/);
+  assert.equal(closed, true);
+});
+test('lazy history() returns identical events whether called every turn or only from turn 3', async () => {
+  const collect = async fromTurn => {
+    let seen = null;
+    const bot = { name: 'h', decide(v, ctx) {
+      if (v.turn >= fromTurn) seen = ctx.history();
+      return 0;
+    } };
+    const r = await playMatch({ seed: '3,1,4,1', maxTurns: 5, teams: teams(), bots: [bot, maxdamage] });
+    assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+    return seen;
+  };
+  const eager = await collect(0), lazy = await collect(3);
+  assert.ok(Array.isArray(lazy) && lazy.length > 0);
+  assert.deepEqual(lazy, eager);
 });
