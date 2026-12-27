@@ -7,16 +7,33 @@ import { TYPE_ITEMS } from '../src/calc.js';
 
 const v = TeamValidator.get('gen3ou');
 const learns = (x, m) => v.checkCanLearn(m, x, v.allSources(x), { name: x.name, species: x.name, level: 100, moves: [m.name] }) === null;
-const usable = gen3.moves.all().filter(m => m.gen <= 3 && !m.isNonstandard && m.basePower >= 40 && !m.selfdestruct &&
-  !m.flags.recharge && !m.flags.charge && !m.self?.volatileStatus && !['focuspunch', 'dreameater', 'hiddenpower', 'futuresight', 'spitup', 'fakeout', 'snore', 'uproar'].includes(m.id) && !m.multihit);
+const usable = gen3.moves.all().filter(m => m.gen <= 3 && !m.isNonstandard && (m.basePower >= 40 || m.id === 'return') && !m.selfdestruct &&
+  !m.flags.recharge && !m.flags.charge && !m.self?.volatileStatus && (m.accuracy === true || m.accuracy >= 70) &&
+  !['focuspunch', 'dreameater', 'hiddenpower', 'futuresight', 'spitup', 'fakeout', 'snore', 'uproar', 'volttackle'].includes(m.id) && !m.multihit);
 const scout = {};
 for (const n of SPECIES) {
   const x = gen3.species.get(n);
-  const score = m => m.basePower * (m.accuracy === true ? 1 : (m.accuracy / 100) ** 2) * (x.types.includes(m.type) ? 1.5 : 1) *
-    (m.category === 'Physical' ? x.baseStats.atk : x.baseStats.spa) / 100 * (m.recoil ? 0.8 : 1) * (['overheat', 'superpower', 'psychoboost'].includes(m.id) ? 0.7 : 1);
+  const abilities = Object.values(x.abilities);
+  const atk = abilities.some(a => a === 'Huge Power' || a === 'Pure Power') ? x.baseStats.atk * 2 : x.baseStats.atk;
+  const rockHead = abilities.includes('Rock Head');
+  const score = m => {
+    const bp = m.id === 'return' ? 102 : m.basePower;
+    const stab = x.types.includes(m.type) ? 1.5 : m.type === 'Normal' ? 0.55 : 1;
+    const stat = m.category === 'Physical' ? atk : x.baseStats.spa;
+    const acc = m.accuracy === true ? 1 : (m.accuracy / 100) ** 2;
+    const recoil = m.recoil && !rockHead ? 0.65 : 1;
+    const drop = ['overheat', 'superpower', 'psychoboost'].includes(m.id) ? 0.7 : 1;
+    return bp * acc * stab * (stat / 100) * recoil * drop;
+  };
+  const ranked = usable.filter(m => learns(x, m)).sort((a, b) => score(b) - score(a));
   const picks = [];
-  for (const m of usable.filter(m => learns(x, m)).sort((a, b) => score(b) - score(a))) {
+  for (const m of ranked) {
     if (picks.length < 4 && !picks.some(p => p.type === m.type)) picks.push(m);
+  }
+  const setAtk = SETS[n].moves.map(name => gen3.moves.get(name)).filter(m => m.exists && m.category !== 'Status' && !m.selfdestruct);
+  for (const m of [...setAtk, ...ranked]) {
+    if (picks.length >= 4) break;
+    if (!picks.some(p => p.id === m.id)) picks.push(m);
   }
   scout[n] = picks.map(m => m.id);
 }
@@ -29,7 +46,7 @@ writeFileSync(new URL('../docs/species-pool.md', import.meta.url), `# Species po
 // Move and species facts for Python bots.
 const learnset = Object.fromEntries(SPECIES.map(n => {
   const x = gen3.species.get(n);
-  return [n, gen3.moves.all().filter(m => m.gen <= 3 && !m.isNonstandard && learns(x, m)).map(m => m.id)];
+  return [n, [...new Set(gen3.moves.all().filter(m => m.gen <= 3 && !m.isNonstandard && learns(x, m)).map(m => m.id))]];
 }));
 const typed = gen3.moves.all().filter(m => /^Hidden Power ./.test(m.name)).map(m => Dex.toID(m.name)); // a bot sees the type of its own Hidden Power
 const ids = [...new Set([...Object.values(learnset).flat(), ...typed, 'struggle'])].sort();

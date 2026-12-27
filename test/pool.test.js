@@ -65,3 +65,30 @@ test('checkTeam applies Gen 3 Hidden Power IVs, keeps valid custom IVs and rejec
   assert.ok(checkTeam(bad));
   assert.deepEqual(bad[3].ivs, badIvs);
 });
+test('scout.json and gamedata.json contain 4 valid unique scout moves and deduplicated learnsets', () => {
+  const scout = JSON.parse(readFileSync(new URL('../data/scout.json', import.meta.url), 'utf8'));
+  const gamedata = JSON.parse(readFileSync(new URL('../python/gamedata.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(scout).sort(), SPECIES.slice().sort());
+  assert.deepEqual(gamedata.scout, scout);
+  for (const name of SPECIES) {
+    const picks = scout[name];
+    assert.equal(picks.length, 4, `${name}: ${picks}`);
+    assert.equal(new Set(picks).size, 4, `${name}: duplicate scout move`);
+    for (const id of picks) {
+      const m = gen3.moves.get(id);
+      assert.ok(m.exists, `${name}: unknown move ${id}`);
+      assert.notEqual(m.category, 'Status', `${name}: status move ${id}`);
+      assert.ok(!m.selfdestruct, `${name}: selfdestruct move ${id}`);
+      assert.ok(m.accuracy === true || m.accuracy >= 70, `${name}: inaccurate move ${id}`);
+      assert.notEqual(id, 'volttackle', `${name}: volttackle should be excluded`);
+    }
+    const moves = gamedata.species[name].moves;
+    assert.equal(new Set(moves).size, moves.length, `${name}: duplicate move in gamedata learnset`);
+  }
+  assert.ok(!scout.Electabuzz.includes('doubleedge') && !scout.Electabuzz.includes('return'));
+  assert.ok(scout.Raichu.includes('thunderbolt'));
+  assert.equal(scout.Electrode.length, 4);
+  assert.equal(scout.Rapidash.length, 4);
+  assert.ok(scout.Azumarill.includes('brickbreak'));
+  assert.ok(scout.Meditite.includes('brickbreak'));
+});

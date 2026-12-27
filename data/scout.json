@@ -3,22 +3,22 @@
   "sludgebomb",
   "gigadrain",
   "earthquake",
-  "doubleedge"
+  "return"
  ],
  "Charizard": [
   "flamethrower",
   "dragonclaw",
   "earthquake",
-  "doubleedge"
+  "aerialace"
  ],
  "Blastoise": [
   "surf",
   "earthquake",
   "icebeam",
-  "doubleedge"
+  "brickbreak"
  ],
  "Pidgeot": [
-  "doubleedge",
+  "return",
   "aerialace",
   "steelwing",
   "feintattack"
@@ -26,53 +26,53 @@
  "Arbok": [
   "sludgebomb",
   "earthquake",
-  "doubleedge",
-  "rockslide"
+  "rockslide",
+  "irontail"
  ],
  "Raichu": [
-  "volttackle",
-  "doubleedge",
+  "thunderbolt",
   "surf",
-  "brickbreak"
+  "brickbreak",
+  "irontail"
  ],
  "Sandslash": [
   "earthquake",
-  "doubleedge",
   "brickbreak",
-  "rockslide"
+  "rockslide",
+  "aerialace"
  ],
  "Nidoqueen": [
   "earthquake",
   "sludgebomb",
-  "doubleedge",
-  "surf"
+  "surf",
+  "flamethrower"
  ],
  "Nidoking": [
   "earthquake",
   "sludgebomb",
-  "doubleedge",
-  "surf"
+  "surf",
+  "flamethrower"
  ],
  "Clefable": [
-  "doubleedge",
+  "return",
   "flamethrower",
   "icebeam",
   "thunderbolt"
  ],
  "Ninetales": [
   "flamethrower",
-  "doubleedge",
   "feintattack",
-  "irontail"
+  "irontail",
+  "return"
  ],
  "Venomoth": [
   "sludgebomb",
   "psychic",
   "signalbeam",
-  "doubleedge"
+  "gigadrain"
  ],
  "Persian": [
-  "doubleedge",
+  "return",
   "thunderbolt",
   "shadowball",
   "aerialace"
@@ -80,37 +80,38 @@
  "Primeape": [
   "brickbreak",
   "earthquake",
-  "doubleedge",
-  "rockslide"
+  "rockslide",
+  "aerialace"
  ],
  "Arcanine": [
   "flamethrower",
-  "doubleedge",
   "crunch",
-  "aerialace"
+  "aerialace",
+  "irontail"
  ],
  "Poliwrath": [
   "surf",
   "brickbreak",
   "earthquake",
-  "doubleedge"
+  "icebeam"
  ],
  "Victreebel": [
   "sludgebomb",
-  "doubleedge",
   "gigadrain",
+  "return",
   "thief"
  ],
  "Rapidash": [
   "flamethrower",
-  "doubleedge",
-  "irontail"
+  "irontail",
+  "return",
+  "fireblast"
  ],
  "Dewgong": [
   "surf",
   "icebeam",
-  "doubleedge",
-  "signalbeam"
+  "signalbeam",
+  "return"
  ],
  "Haunter": [
   "thunderbolt",
@@ -120,20 +121,21 @@
  ],
  "Hypno": [
   "psychic",
-  "doubleedge",
   "shadowball",
-  "brickbreak"
+  "brickbreak",
+  "firepunch"
  ],
  "Electrode": [
   "thunderbolt",
-  "secretpower",
-  "thief"
+  "thief",
+  "return",
+  "spark"
  ],
  "Hitmonlee": [
   "brickbreak",
   "earthquake",
-  "doubleedge",
-  "rockslide"
+  "rockslide",
+  "return"
  ],
  "Weezing": [
   "sludgebomb",
@@ -142,7 +144,7 @@
   "shadowball"
  ],
  "Kangaskhan": [
-  "doubleedge",
+  "return",
   "earthquake",
   "shadowball",
   "brickbreak"
@@ -154,49 +156,49 @@
   "icepunch"
  ],
  "Scyther": [
-  "doubleedge",
   "silverwind",
   "aerialace",
-  "steelwing"
+  "steelwing",
+  "return"
  ],
  "Electabuzz": [
   "thunderbolt",
   "psychic",
-  "doubleedge",
-  "firepunch"
+  "firepunch",
+  "icepunch"
  ],
  "Magmar": [
   "flamethrower",
-  "doubleedge",
   "psychic",
-  "thunderpunch"
+  "thunderpunch",
+  "brickbreak"
  ],
  "Pinsir": [
   "earthquake",
-  "doubleedge",
   "brickbreak",
-  "rockslide"
+  "rockslide",
+  "return"
  ],
  "Lapras": [
   "surf",
   "icebeam",
-  "doubleedge",
-  "thunderbolt"
+  "thunderbolt",
+  "psychic"
  ],
  "Omastar": [
   "surf",
   "icebeam",
   "bite",
-  "doubleedge"
+  "rockslide"
  ],
  "Kabutops": [
-  "doubleedge",
   "rockslide",
   "surf",
-  "brickbreak"
+  "brickbreak",
+  "aerialace"
  ],
  "Furret": [
-  "doubleedge",
+  "return",
   "shadowball",
   "brickbreak",
   "surf"
@@ -205,31 +207,31 @@
   "surf",
   "thunderbolt",
   "icebeam",
-  "doubleedge"
+  "return"
  ],
  "Togetic": [
   "flamethrower",
   "psychic",
-  "doubleedge",
+  "return",
   "magicalleaf"
  ],
  "Xatu": [
   "psychic",
   "drillpeck",
-  "doubleedge",
-  "shadowball"
+  "shadowball",
+  "feintattack"
  ],
  "Ampharos": [
   "thunderbolt",
   "firepunch",
-  "doubleedge",
-  "brickbreak"
+  "brickbreak",
+  "irontail"
  ],
  "Azumarill": [
+  "brickbreak",
   "surf",
-  "doubleedge",
-  "icebeam",
-  "brickbreak"
+  "irontail",
+  "return"
  ],
  "Politoed": [
   "surf",
@@ -240,59 +242,59 @@
  "Quagsire": [
   "earthquake",
   "surf",
-  "doubleedge",
-  "sludgebomb"
+  "sludgebomb",
+  "brickbreak"
  ],
  "Misdreavus": [
   "thunderbolt",
   "psychic",
   "shadowball",
-  "doubleedge"
+  "aerialace"
  ],
  "Girafarig": [
+  "return",
   "psychic",
-  "doubleedge",
   "thunderbolt",
   "earthquake"
  ],
  "Gligar": [
   "earthquake",
-  "doubleedge",
   "aerialace",
-  "sludgebomb"
+  "sludgebomb",
+  "rockslide"
  ],
  "Granbull": [
-  "doubleedge",
+  "return",
   "earthquake",
   "sludgebomb",
   "shadowball"
  ],
  "Qwilfish": [
   "sludgebomb",
-  "doubleedge",
   "surf",
-  "shadowball"
+  "shadowball",
+  "revenge"
  ],
  "Sneasel": [
-  "doubleedge",
   "shadowball",
   "brickbreak",
-  "aerialace"
+  "aerialace",
+  "irontail"
  ],
  "Piloswine": [
   "earthquake",
-  "doubleedge",
   "icebeam",
-  "rockslide"
+  "rockslide",
+  "return"
  ],
  "Mantine": [
   "surf",
   "icebeam",
   "earthquake",
-  "doubleedge"
+  "aerialace"
  ],
  "Stantler": [
-  "doubleedge",
+  "return",
   "earthquake",
   "thunderbolt",
   "psychic"
@@ -300,85 +302,85 @@
  "Hitmontop": [
   "brickbreak",
   "earthquake",
-  "doubleedge",
-  "rockslide"
+  "rockslide",
+  "return"
  ],
  "Elekid": [
   "thunderbolt",
-  "doubleedge",
   "psychic",
-  "firepunch"
+  "firepunch",
+  "icepunch"
  ],
  "Shiftry": [
-  "doubleedge",
   "feintattack",
   "gigadrain",
-  "shadowball"
+  "shadowball",
+  "brickbreak"
  ],
  "Vigoroth": [
-  "doubleedge",
+  "return",
   "earthquake",
   "shadowball",
   "brickbreak"
  ],
  "Sableye": [
   "shadowball",
-  "doubleedge",
   "feintattack",
-  "psychic"
+  "psychic",
+  "brickbreak"
  ],
  "Aggron": [
   "earthquake",
-  "doubleedge",
   "rockslide",
-  "irontail"
+  "irontail",
+  "brickbreak"
  ],
  "Meditite": [
-  "psychic",
   "brickbreak",
-  "doubleedge",
-  "shadowball"
+  "shadowball",
+  "psychic",
+  "return"
  ],
  "Plusle": [
   "thunderbolt",
-  "doubleedge",
   "irontail",
-  "dynamicpunch"
+  "return",
+  "thunderpunch"
  ],
  "Minun": [
   "thunderbolt",
-  "doubleedge",
   "irontail",
-  "dynamicpunch"
+  "return",
+  "thunderpunch"
  ],
  "Camerupt": [
   "eruption",
   "earthquake",
-  "doubleedge",
-  "rockslide"
+  "rockslide",
+  "return"
  ],
  "Altaria": [
   "dragonclaw",
   "earthquake",
-  "doubleedge",
-  "flamethrower"
+  "flamethrower",
+  "icebeam"
  ],
  "Banette": [
   "shadowball",
-  "doubleedge",
   "thunderbolt",
-  "psychic"
+  "psychic",
+  "return"
  ],
  "Absol": [
-  "doubleedge",
   "shadowball",
   "rockslide",
-  "aerialace"
+  "aerialace",
+  "irontail"
  ],
  "Metang": [
   "meteormash",
   "earthquake",
   "psychic",
-  "doubleedge"
+  "sludgebomb"
  ]
 }

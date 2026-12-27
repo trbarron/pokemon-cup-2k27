@@ -1,6 +1,6 @@
 # Trial results
 
-**Date:** 2026-12-26. **Setup:** Gen 3 single battles, 64 species, item clause, model calls off, Pokémon Showdown 0.11.11.
+**Date:** 2026-12-27. **Setup:** Gen 3 single battles, 64 species, item clause, model calls off, Pokémon Showdown 0.11.11.
 
 **Decisions:**
 
@@ -15,12 +15,12 @@ The two bots play each game two times and exchange squads. The margin is the 95%
 |---|---|---|---|---|
 | Max Damage Max | Random Randy | Starter | 192 | 95% ± 7 |
 | Heuristic Hank | Random Randy | Starter | 192 | 98% ± 7 |
-| Search Sage | Random Randy | Starter | 32 | 100% |
-| Heuristic Hank | Max Damage Max | Starter | 640 | 70% ± 4 |
-| Heuristic Hank | Max Damage Max | Random | 2,400 | 72% ± 2 |
-| Search Sage | Max Damage Max | Starter | 64 | 86% ± 12 |
-| Search Sage | Heuristic Hank | Starter | 128 | 56% ± 9 |
-| Search Sage | Heuristic Hank | Random | 600 | 59% ± 4 |
+| Search Sage | Random Randy | Starter | 32 | 97% ± 17 |
+| Heuristic Hank | Max Damage Max | Starter | 640 | 72% ± 4 |
+| Heuristic Hank | Max Damage Max | Random | 2,400 | 71% ± 2 |
+| Search Sage | Max Damage Max | Starter | 64 | 87% ± 12 |
+| Search Sage | Heuristic Hank | Starter | 128 | 70% ± 9 |
+| Search Sage | Heuristic Hank | Random | 600 | 55% ± 4 |
 
 ## Picks
 
@@ -28,8 +28,8 @@ Heuristic Hank played 2,400 games against Max Damage Max with each format. The s
 
 | Format | Better bot won | Usual effect of the squad matchup |
 |---|---|---|
-| Bring six, pick four | 72% | 21 points |
-| Four Pokémon, no picks | 62% | 28 points |
+| Bring six, pick four | 71% | 22 points |
+| Four Pokémon, no picks | 62% | 29 points |
 
 ## Species
 
@@ -37,14 +37,14 @@ Two bots each played 4,000 games against a copy of themselves with random squads
 
 | Strongest | Win rate | Weakest | Win rate |
 |---|---|---|---|
-| Kangaskhan | 60% | Camerupt | 42% |
-| Lanturn | 59% | Shiftry | 43% |
-| Electabuzz | 57% | Sableye | 43% |
-| Primeape | 57% | Meditite | 44% |
-| Quagsire | 56% | Togetic | 44% |
+| Kangaskhan | 60% | Camerupt | 41% |
+| Lanturn | 58% | Sableye | 42% |
+| Quagsire | 58% | Togetic | 43% |
+| Primeape | 57% | Venomoth | 44% |
+| Electabuzz | 56% | Haunter | 45% |
 
-- 49 of the 64 species have a win rate from 45% to 55%.
-- The starters are Charizard at 56%, Blastoise at 56% and Venusaur at 48%.
+- 52 of the 64 species have a win rate from 45% to 55%.
+- The starters are Charizard at 56%, Blastoise at 56% and Venusaur at 47%.
 
 ## Starter squads
 
@@ -52,10 +52,10 @@ Heuristic Hank played against Max Damage Max.
 
 | Squad | Win rate |
 |---|---|
-| Power | 53% |
-| Kanto | 51% |
-| Control | 50% |
-| Johto | 46% |
+| Kanto | 52% |
+| Power | 52% |
+| Control | 48% |
+| Johto | 48% |
 
 ## Strong sets
 
