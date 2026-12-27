@@ -1,4 +1,5 @@
 // A person against a house bot. The website uses this file through scripts/build-browser.js.
+import { effectiveness } from './calc.js';
 import { gen3 } from './dex.js';
 import { playMatch } from './engine.js';
 import { SPECIES, PICK } from './pool.js';
@@ -21,12 +22,14 @@ export function describe(species) {
 
 /** The view, with names in place of IDs, and each legal choice in a form that is easy to show. */
 function question(view, steps) {
-  const active = view.mine.find(p => p.active);
+  const active = view.mine.find(p => p.active), foe = view.foe.find(p => p.active);
   const mine = view.mine.map(p => ({ ...p, item: gen3.items.get(p.item).name, ability: gen3.abilities.get(p.ability).name }));
   const choices = view.phase === 'teampreview' ? [] : view.legal.map((o, index) => {
     if (o.type === 'switch') return { index, type: 'switch', species: o.species };
     const slot = active.moves.find(m => m.id === o.move);
-    return { index, ...moveOf(o.move), type: 'move', element: gen3.moves.get(o.move).type, pp: slot?.pp ?? null };
+    const move = moveOf(o.move);
+    // `effect` uses only what the battle has shown, like the damage estimates that bots get.
+    return { ...move, index, type: 'move', element: move.type, pp: slot?.pp ?? null, effect: move.power && foe ? effectiveness(move.type, foe) : null };
   });
   return { phase: view.phase, turn: view.turn, weather: view.weather, spikes: view.spikes, mine, foe: view.foe.map(p => ({ ...p, moves: p.moves.map(m => gen3.moves.get(m).name) })), choices, steps };
 }
