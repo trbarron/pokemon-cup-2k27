@@ -10,6 +10,15 @@ export const SCOUT = scout;
 export const MAX_TURNS = 100;
 const SIDES = ['p1', 'p2'];
 export const HIDDEN_POWER_TYPES = gen3.moves.all().filter(m => /^Hidden Power ./.test(m.name)).map(m => m.type).sort();
+const ALL_31 = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+const isAll31 = ivs => !ivs || ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].every(k => (ivs[k] ?? 31) === 31);
+/** Sets legal Gen 3 Hidden Power IVs when a set has a typed Hidden Power and default all-31 IVs. */
+function normalizeHiddenPowerIvs(set) {
+  const move = set.moves?.map(m => gen3.moves.get(m)).find(m => /^Hidden Power ./.test(m.name));
+  if (!move || !isAll31(set.ivs)) return set;
+  const hpIvs = gen3.types.get(move.type).HPivs;
+  return hpIvs ? { ...set, ivs: { ...ALL_31, ...hpIvs } } : set;
+}
 const seedOf = rng => [0, 0, 0, 0].map(() => rng.random(0x10000)).join(',');
 
 /** Randomness for one decision, derived only from the view: the same view always gives the same rolls. */
@@ -224,7 +233,7 @@ export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns =
 async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
   const rng = new PRNG(seed);
   // Nicknames are dropped: the engine and views identify Pokemon by species.
-  teams = teams.map(t => t.map(s => { const species = gen3.species.get(s.species || s.name).name; return { ...s, species, name: species }; }));
+  teams = teams.map(t => t.map(s => { const species = gen3.species.get(s.species || s.name).name; return normalizeHiddenPowerIvs({ ...s, species, name: species }); }));
   const battle = new Battle({
     format, formatid: format.id, seed: seedOf(rng),
     p1: { name: 'p1', team: Teams.pack(teams[0]) }, p2: { name: 'p2', team: Teams.pack(teams[1]) },

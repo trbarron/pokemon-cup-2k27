@@ -23,6 +23,7 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 - These things are banned: Swagger, Quick Claw, evasion moves and one-hit KO moves.
 - Explosion is legal.
 - Sand Veil and Soundproof are legal.
+- Hidden Power obeys Gen 3 IV rules. If you omit IVs for a Hidden Power type, the engine sets the matching Gen 3 IVs.
 - A game stops after 100 turns. The side with more Pokémon wins. If the numbers are equal, the side with more total HP percentage wins.
 
 ## Cup score

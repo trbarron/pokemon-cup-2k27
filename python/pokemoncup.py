@@ -43,7 +43,8 @@ class MoveInfo:
         self.priority = data["priority"]
         self.pp = data["pp"]
         self.description = data["description"]
-        self.fixed = data.get("fixed", False)  # always 100 damage at level 100, like Seismic Toss
+        self.fixed = data.get("fixed", False)  # fixed damage such as Seismic Toss (100) or Dragon Rage (40)
+        self.fixed_damage = data.get("fixed_damage", 100 if self.fixed else 0)
         self.self_destruct = data.get("self_destruct", False)
         self.boosts = data.get("boosts", {})  # what a setup move does to its user, such as {"atk": 2}
         self.status = data.get("status")      # what a status move does to its target, such as "par" or "slp"
@@ -181,14 +182,51 @@ def effectiveness(move_type, target):
     return result
 
 
+def _low_kick_power(weight_kg):
+    if weight_kg >= 200:
+        return 120
+    if weight_kg >= 100:
+        return 100
+    if weight_kg >= 50:
+        return 80
+    if weight_kg >= 25:
+        return 60
+    if weight_kg >= 10:
+        return 40
+    return 20
+
+
+def _flail_power(attacker):
+    if attacker.hp is not None and attacker.max_hp:
+        ratio = max(attacker.hp * 48 // attacker.max_hp, 1)
+    else:
+        ratio = max(attacker.hp_pct * 48 // 100, 1)
+    if ratio < 2:
+        return 200
+    if ratio < 5:
+        return 150
+    if ratio < 10:
+        return 100
+    if ratio < 17:
+        return 80
+    if ratio < 33:
+        return 40
+    return 20
+
+
 def damage(attacker, target, move):
     """Average damage as a share of the target's full HP, ignoring accuracy and critical hits.
     The opponent's stats are estimates. You can change boosts, status or items first to ask "what if"."""
     m = _move(move)
     max_hp = target.max_hp or _stats(target)["hp"]
-    if m.fixed:
-        return 100 / max_hp if effectiveness(m.type, target) else 0
-    if not m.power:
+    if m.fixed_damage:
+        return m.fixed_damage / max_hp if effectiveness(m.type, target) else 0
+    power = m.power
+    if m.id == "lowkick":
+        power = _low_kick_power(SPECIES[target.species]["weight_kg"])
+    elif m.id in ("flail", "reversal"):
+        power = _flail_power(attacker)
+    if not power:
         return 0
     eff = effectiveness(m.type, target)
     if not eff:
@@ -207,7 +245,7 @@ def damage(attacker, target, move):
         attack *= 1.1
     if target.ability == "thickfat" and m.type in ("Fire", "Ice"):
         attack /= 2
-    result = 42 * m.power * attack / defense / 50
+    result = 42 * power * attack / defense / 50
     if physical and attacker.status == "brn":
         result /= 2
     weather = attacker._state.weather

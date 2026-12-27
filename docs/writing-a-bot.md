@@ -131,6 +131,8 @@ Each Pokémon has these fields:
 
 For your Pokémon, `moves` gives the type of Hidden Power, such as `hiddenpowergrass`. All the tools can use it. `cup.MOVES` gives a power of 70. Unusual IVs can make the real power lower.
 
+Hidden Power obeys Gen 3 IV rules. If a squad omits IVs for a Hidden Power type, the engine sets the matching Gen 3 IVs.
+
 For an opposing Pokémon, the type stays hidden. `moves` gives only `hiddenpower`, which has a power of 0 in `cup.MOVES`. To find the type, look at the `super_effective`, `resisted` and `immune` events. The simulator guesses the type at random.
 
 `g.history` gives `hiddenpower` for the two sides.
@@ -180,6 +182,8 @@ You can use the tools on each Pokémon from the two sides. The stats of your Pok
 `cup.speed()` includes boosts, paralysis and weather. The real Speed of an opposing Pokémon is always in its range. To find it more accurately, look at the sequence of the moves in `g.history`. Ignore moves with priority.
 
 The tools use the weather of the state that the Pokémon comes from. Thus they also operate on simulated states.
+
+`cup.damage()` also estimates `Low Kick`, `Flail`, `Reversal`, `Dragon Rage` and `Sonic Boom`. It returns `0` for `Counter`, `Mirror Coat`, `Endeavor`, `Magnitude` and `Psywave`.
 
 A move has these fields:
 

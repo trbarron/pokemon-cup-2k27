@@ -36,12 +36,21 @@ export function effectiveness(type, target) {
   return 2 ** gen3.getEffectiveness(type, target.types);
 }
 
+const lowKickPower = kg => kg >= 200 ? 120 : kg >= 100 ? 100 : kg >= 50 ? 80 : kg >= 25 ? 60 : kg >= 10 ? 40 : 20;
+const flailPower = mon => {
+  const ratio = Math.max(mon.hp != null && mon.maxhp ? Math.floor(mon.hp * 48 / mon.maxhp) : Math.floor((mon.hpPct ?? 100) * 48 / 100), 1);
+  return ratio < 2 ? 200 : ratio < 5 ? 150 : ratio < 10 ? 100 : ratio < 17 ? 80 : ratio < 33 ? 40 : 20;
+};
+
 /** Average damage as a fraction of the target's full HP, ignoring accuracy and critical hits. */
 export function damage(attacker, target, moveId, view) {
   const m = gen3.moves.get(moveId);
-  if (m.damage === 'level') return effectiveness(m.type, target) ? 100 / maxHp(target) : 0;
+  const fixed = m.damage === 'level' ? 100 : typeof m.damage === 'number' ? m.damage : 0;
+  if (fixed) return effectiveness(m.type, target) ? fixed / maxHp(target) : 0;
   let power = m.basePower;
   if (m.id === 'return' || m.id === 'frustration') power = 102;
+  else if (m.id === 'lowkick') power = lowKickPower(gen3.species.get(target.species).weightkg);
+  else if (m.id === 'flail' || m.id === 'reversal') power = flailPower(attacker);
   if (!power) return 0;
   const eff = effectiveness(m.type, target);
   if (!eff) return 0;

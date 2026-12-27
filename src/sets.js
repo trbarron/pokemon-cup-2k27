@@ -114,9 +114,13 @@ export function team(names) {
 export const parseSquad = text => Teams.import(text) ?? [];
 
 const validator = TeamValidator.get(FORMAT);
-/** Returns a list of problems, or null when the team is legal. */
+/** Returns a list of problems, or null when the team is legal. Legal teams get Showdown's Gen 3 Hidden Power IVs. */
 export function checkTeam(sets) {
   if (sets.length !== 6) return ['A team needs exactly 6 Pokemon.'];
-  return validator.validateTeam(structuredClone(sets));
+  const copy = structuredClone(sets);
+  const problems = validator.validateTeam(copy);
+  if (problems) return problems;
+  sets.forEach((s, i) => { s.ivs = copy[i].ivs; });
+  return null;
 }
 export { SPECIES, gen3 };
