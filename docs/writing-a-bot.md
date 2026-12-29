@@ -5,7 +5,7 @@ A bot is one Python file with one class.
 ```python
 import pokemoncup as cup
 
-RULES_VERSION = 2
+RULES_VERSION = 3
 
 class MyBot:
     def pick(self, g):
@@ -223,6 +223,57 @@ after = box.step(g.legal_actions[0], foe_action, seed=1)
 
 To compare two actions, use the same `seed` for the two. Set `extra_turns` to a maximum of 5 to continue the simulation. Heuristic Hank then plays the two sides.
 
+If only one side has a decision, use `None` as the action of the other side. For example, this occurs after a Pokémon faints.
+
+### Look many turns ahead
+
+`box.after()` plays one decision, as `box.step()` does. But it returns a new simulator, and you can continue from there. Thus your bot can search a tree of possible games.
+
+```python
+def first(state):
+    return state.legal_actions[0] if state.legal_actions else None
+
+box = cup.sandbox()
+for turn in range(3):
+    if box.state.phase == "over":
+        break
+    box = box.after(first(box.state), first(box.foe_state), seed=turn)
+```
+
+| Field | Meaning |
+|---|---|
+| `box.state` | Your view, with your `legal_actions` |
+| `box.foe_state` | The view of the opposing side, with its `legal_actions` |
+
+- When the battle is over, `phase` is `"over"`. Then `winner` is `"me"`, `"foe"` or `"tie"`, for the side of that view.
+- `after` returns `None` if one of the actions is not legal.
+- You can use one simulator many times. `after` does not change it.
+- The limit is 2000 calls of `after` for each decision.
+
+### Your own guess
+
+Your bot can replace the guess of the simulator. Give a dictionary with one or more opposing species:
+
+```python
+box = cup.sandbox({
+    "Lapras": {"brought": True, "item": "Leftovers", "moves": ["surf", "icebeam"],
+               "nature": "Modest", "evs": {"hp": 252, "spa": 252}},
+    "Raichu": {"brought": False},
+})
+```
+
+| Key | Value |
+|---|---|
+| `moves` | A maximum of four moves, such as `"surf"` or `"hiddenpowergrass"` |
+| `item`, `ability`, `nature` | A name. `""` is no item |
+| `evs` | EVs. A stat that you do not give has 0 |
+| `ivs` | IVs. A stat that you do not give has 31 |
+| `brought` | `True`: the Pokémon is a pick. `False`: it is not a pick |
+
+The simulator guesses each key that you do not give. The data that the battle shows is always more important than your guess. The simulator does not tell you if your guess is correct.
+
+If the guess is not possible, `cup.sandbox()` raises a `ValueError` with the cause.
+
 ### Mixed choices
 
 The two bots choose at the same time. If your bot always makes the same choice, the other bot can expect it. Thus the best answer is frequently a mix, such as "attack 70%, switch 30%".
@@ -255,9 +306,7 @@ def score(state):
 class MixBot:
     def move(self, g):
         box = cup.sandbox()
-        foe_actions = box.foe_state.legal_actions
-        if not foe_actions:
-            return g.fallback
+        foe_actions = box.foe_state.legal_actions or [None]
 
         def cell(mine, foe):
             return sum(score(box.step(mine, foe, seed=seed, extra_turns=1)) for seed in (1, 2)) / 2
@@ -273,6 +322,27 @@ class MixBot:
 One simulation is not reliable, because luck changes the result. `solve` plans for the worst column, so one incorrect cell can hide a good action. Thus the example uses two seeds for each cell, and an opposing bot that is not perfect.
 
 This bot shows the method, but it is not a strong bot. It has no `pick`, thus it always brings the first four Pokémon. Copy `pick` from [`bots/StarterStan.py`](../bots/StarterStan.py), then change `score`. You can also use more seeds, or more than one `cup.sandbox()`. The actions of the opposing bot are different in each guess. Thus make a different table for each guess, and calculate the average of the mixes. Make sure that your bot does not use all of its clock.
+
+## Trained models
+
+Your bot can use `numpy`. You can train a model on your computer with other packages, such as PyTorch. Then put only the weights in the bot file:
+
+```python
+import base64
+import zlib
+import numpy as np
+
+# On your computer, this makes the text for the bot file:
+weights = np.arange(6, dtype=np.float16)
+text = base64.b85encode(zlib.compress(weights.tobytes())).decode()
+
+# In the bot file:
+loaded = np.frombuffer(zlib.decompress(base64.b85decode(text)), dtype=np.float16).reshape(2, 3)
+```
+
+A file of 512 KB has space for approximately 200,000 weights of this type.
+
+`cup.py` downloads `numpy` if your bot uses it. If you use the npm commands without a container, install `numpy` for your Python.
 
 ## Notes
 
@@ -308,7 +378,7 @@ If you need only the events of the game, use `g.history`. The notes do not stay 
 |---|---|
 | `cup.damage()`, `cup.speed()` and equivalent calls | Less than 10 µs |
 | `cup.sandbox()` | 2 ms |
-| `box.step()` | 2 ms |
+| `box.step()`, `box.after()` | 2 ms |
 | `box.step(extra_turns=3)` | 4 ms |
 
 ## Limits
@@ -318,9 +388,10 @@ If you need only the events of the game, use `g.history`. The notes do not stay 
 - **Load limit.** A bot file has 5 seconds to load.
 - **Errors.** If your bot has an error or gives an illegal answer, the engine plays the first legal choice for that decision.
 - **Crashes.** The memory limit is 512 MB. If your bot uses more, its process stops, and the game starts again. The third crash loses the game.
-- **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `json`, `re`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
+- **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `json`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`. You can also import `base64`, `zlib` and `struct`.
+- **numpy.** You can also import `numpy`, `numpy.linalg`, `numpy.random` and `numpy.fft`. The functions that use files are not available. The other parts of `numpy`, such as `numpy.ma`, are not available.
 - **Not available.** Files, the network, `time`, `id`, `eval`, `exec` and names such as `__class__`.
-- **Same result each time.** The engine sets the seed for `random`. Your bot cannot read the clock. `g` does not show the clock time of either side. `Pokemon` and `BattleState` do not work in sets. Use `species` as the key. To limit a search, count the steps. 25 seconds is about 10,000 steps.
+- **Same result each time.** The engine sets the seed for `random` and `numpy.random`. Your bot cannot read the clock. `g` does not show the clock time of either side. `Pokemon` and `BattleState` do not work in sets. Use `species` as the key. To limit a search, count the steps. 25 seconds is about 10,000 steps.
 
 ## House bots
 

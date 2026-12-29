@@ -493,6 +493,8 @@ def test_sandbox_rpc_wrappers(monkeypatch):
             return {"box": 3, "foe": _state_dict()}
         if op == "step":
             return _state_dict(turn=2) if kwargs["seed"] >= 0 else None
+        if op == "after":
+            return {"box": 4, "foe": _state_dict(), "state": {**_state_dict(turn=2), "winner": "me"}} if kwargs["seed"] >= 0 else None
         raise AssertionError(op)
 
     monkeypatch.setattr(cup, "_call", fake_call)
@@ -504,6 +506,14 @@ def test_sandbox_rpc_wrappers(monkeypatch):
     assert isinstance(nxt, cup.BattleState) and nxt.turn == 2
     assert calls[-1] == ("call", "step", {"box": 3, "action": [0, 0], "foe": [0, 1], "seed": 9, "extra": 2})
     assert box.step([0, 0], [0, 0], seed=-1) is None
+    later = box.after((0, 0), None, seed=7)
+    assert calls[-1] == ("call", "after", {"box": 3, "action": [0, 0], "foe": None, "seed": 7})
+    assert later._box == 4 and later.state.turn == 2 and later.state.winner == "me" and later.foe_state.winner is None
+    assert box.after(None, [0, 0], seed=-1) is None
+    cup.sandbox()
+    assert calls[-1] == ("call", "sandbox", {})
+    cup.sandbox({"Lapras": {"item": "leftovers"}})
+    assert calls[-1] == ("call", "sandbox", {"guess": {"Lapras": {"item": "leftovers"}}})
 
 
 # ── sandbox.py ──
@@ -802,16 +812,15 @@ def test_sandbox_hardening_hashing_struggle_and_mixed_signatures(monkeypatch):
         ("hashlib", "io"),
         ("json", "codecs"),
         ("json", "decoder"),
-        ("re", "enum"),
-        ("re", "functools"),
+        ("base64", "main"),
+        ("base64", "binascii"),
     ]:
         proxy = sandbox._public_proxy(mod_name)
         assert not hasattr(proxy, banned), f"{mod_name}.{banned} leaked"
 
     json_proxy = sandbox._public_proxy("json")
     assert json_proxy.loads(json_proxy.dumps({"pick": [0, 1, 2, 3]})) == {"pick": [0, 1, 2, 3]}
-    re_proxy = sandbox._public_proxy("re")
-    assert re_proxy.search(r"pick=(\d+)", "pick=42").group(1) == "42"
+    assert "re" not in sandbox.ALLOWED_IMPORTS
 
     st = _state()
     assert hash(cup.MOVES["surf"]) == hash(cup.MoveInfo("surf", {"name": "Surf", "type": "Water", "category": "Special", "power": 95, "accuracy": 1, "priority": 0, "pp": 15, "description": ""}))

@@ -23,24 +23,33 @@ import types
 # Same list as Camel Up, minus time and uuid: matches must replay identically.
 ALLOWED_IMPORTS = {
     "math", "random", "itertools", "functools", "collections", "heapq",
-    "bisect", "statistics", "operator", "copy", "hashlib", "json", "re",
+    "bisect", "statistics", "operator", "copy", "hashlib", "json",
     "dataclasses", "enum", "typing", "string", "array", "decimal", "fractions",
+    "base64", "zlib", "struct", "numpy",
     # Game modules bots are documented to use.
     "pokemoncup", "playerinterface",
     "__future__",
 }
-ALLOWED_SUBMODULES = {"collections.abc"}
+ALLOWED_SUBMODULES = {"collections.abc", "numpy.linalg", "numpy.random", "numpy.fft"}
 MAX_BOT_FILE_BYTES = 512 * 1024  # eight times the Camel Up limit
 
 BANNED_NAMES = {
     "exec", "eval", "compile", "open", "input", "breakpoint", "__import__",
-    "globals", "locals", "vars", "memoryview", "exit", "quit", "help",
+    "globals", "locals", "vars", "memoryview", "exit", "quit", "help", "__builtins__",
 }
 
 # Non-dunder attributes that lead from a frame or generator back to real globals.
 BANNED_ATTRS = {
     "f_globals", "f_locals", "f_builtins", "f_back", "tb_frame", "gi_frame",
     "cr_frame", "ag_frame", "gi_code", "cr_code", "ag_code",
+    # Methods of numpy arrays that write files, or lead to ctypes.
+    "tofile", "dump", "ctypes",
+}
+
+# Left out of numpy: files, reports about this computer, and the types that can read the clock.
+NUMPY_REMOVED = {
+    "load", "save", "savez", "savez_compressed", "savetxt", "loadtxt", "genfromtxt", "fromfile", "fromregex", "memmap",
+    "get_include", "show_config", "show_runtime", "info", "test", "datetime64", "datetime_as_string", "datetime_data",
 }
 
 SAFE_BUILTIN_NAMES = [
@@ -135,6 +144,13 @@ class _SeededRandom(_random.Random):
         super().seed(_random.getrandbits(64) if a is None else a, version)
 
 
+def _seeded(make):
+    """A numpy random source that takes its seed from the per-decision generator if the bot gives none."""
+    def seeded(seed=None, *args, **kwargs):
+        return make(_random.getrandbits(64) if seed is None else seed, *args, **kwargs)
+    return seeded
+
+
 def _safe_attrgetter(orig):
     def attrgetter(*attrs):
         for attr in attrs:
@@ -176,6 +192,24 @@ def _public_proxy(mod_name):
             exports["methodcaller"] = _safe_methodcaller(exports["methodcaller"])
     elif mod_name == "string":
         exports.pop("Formatter", None)
+    elif mod_name == "base64":
+        for name in ("main", "test", "encode", "decode"):  # these use files
+            exports.pop(name, None)
+    elif mod_name == "numpy":
+        for name in NUMPY_REMOVED:
+            exports.pop(name, None)
+        for name in ("linalg", "random", "fft"):
+            exports[name] = _public_proxy(f"numpy.{name}")
+    elif mod_name in ("numpy.linalg", "numpy.fft"):
+        exports.pop("test", None)
+    elif mod_name == "numpy.random":
+        exports.pop("test", None)
+        mod.seed(0)  # worker.py sets the seed again before each decision
+        for name in ("default_rng", "SeedSequence", "MT19937", "PCG64", "PCG64DXSM", "Philox", "SFC64"):
+            exports[name] = _seeded(exports[name])
+        make = mod.RandomState
+        exports["RandomState"] = lambda seed=None: make(_random.getrandbits(32) if seed is None else seed)
+        exports["seed"] = lambda seed=None: mod.seed(_random.getrandbits(32) if seed is None else seed)
     elif mod_name == "typing":
         exports.pop("evaluate_forward_ref", None)
         exports.pop("get_type_hints", None)
@@ -268,10 +302,20 @@ def load_bot_class(code, class_name):
 
     def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
         root = name.split(".")[0]
+        if type(fromlist) is list and (root == "numpy" or name in sys.modules):
+            # An import statement passes a tuple. Compiled code, such as numpy's array.sum(), passes a list and
+            # finds the module in sys.modules itself, so the bot gets nothing here.
+            importlib.import_module(name)
+            return None
         if level != 0 or root not in ALLOWED_IMPORTS or ("." in name and name not in ALLOWED_SUBMODULES):
             raise ImportError(f"import of '{name}' is not allowed")
         # "import a.b" binds a, while "from a.b import c" needs a.b itself.
         target = name if fromlist else root
+        if root == "numpy":
+            try:
+                importlib.import_module("numpy")
+            except ModuleNotFoundError:
+                raise ImportError("numpy is not installed for this Python. cup.py installs it, or use: pip install numpy") from None
         if target not in proxies:
             proxies[target] = (
                 _safe_game_proxy() if target == "pokemoncup"
@@ -302,9 +346,22 @@ def load_bot_class(code, class_name):
     return cls
 
 
+def _from_numpy(result):
+    """Turns an action that numpy made, such as rng.choice(g.legal_actions), into a plain list."""
+    np = sys.modules.get("numpy")
+    if np is None:
+        return result
+    if type(result) is np.ndarray and result.ndim == 1 and result.size <= 5:
+        result = result.tolist()
+    if type(result) in (list, tuple) and len(result) <= 5:
+        result = [x.item() if type(x) in (np.int64, np.int32) else x for x in result]
+    return result
+
+
 def _sanitize_action(result, picking=False):
     """Materialize a plain list of exact ints while still under the move timer,
     preventing hostile __index__/__len__ objects or huge lists from escaping."""
+    result = _from_numpy(result)
     if picking and type(result) in (list, tuple) and len(result) == 4:
         result = [2, *result]
     if type(result) not in (list, tuple) or not (len(result) == 5 if picking else 2 <= len(result) <= 5) or not all(type(x) is int for x in result):

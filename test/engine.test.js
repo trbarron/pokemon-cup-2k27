@@ -142,6 +142,37 @@ test('Hidden Power Fire uses legal Gen 3 IVs in battle even when IVs are omitted
   await playMatch({ seed: '1,2,3,4', maxTurns: 1, teams: [squad, team(TEAMS.Power)], bots: [watch, { name: 'first', decide: () => 0 }] });
   assert.equal(spe, 327); // Timid 252 Spe Raichu with 30 Spe IV, not illegal 31 Spe IV (328)
 });
+test('a guess replaces the hidden data only, and never shows whether it is correct', async () => {
+  // The two real squads look the same in the battle. In one, a Choice Band locks the first move.
+  const squad = item => team(TEAMS.Kanto).map((s, i) => i ? s : { ...s, species: 'Pinsir', name: 'Pinsir', item, ability: 'Hyper Cutter', moves: ['Swords Dance', 'Rock Slide', 'Return', 'Earthquake'] })
+    .filter((s, i, all) => all.findIndex(x => x.species === s.species) === i);
+  const own = { Pinsir: { item: 'choiceband', nature: 'Adamant', evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 }, moves: ['hiddenpowerbug', 'return'] }, Raichu: { brought: false }, Blastoise: { brought: true, item: 'leftovers', ability: 'Torrent' } };
+  const probe = async (item, back) => {
+    const seen = [];
+    const foe = { name: 'foe', decide: v => v.phase === 'teampreview' ? v.legal.findIndex(o => o.species[0] === 'Pinsir' && o.species.includes(back)) : 0 };
+    const spy = { name: 'spy', decide(v, ctx) {
+      if (v.phase === 'move' && v.turn <= 2) for (const guess of [undefined, own, { Pinsir: { item: 'leftovers' } }]) {
+        const box = ctx.sandbox(new PRNG('1,2,3,4'), guess), last = box.foeView.legal.at(-1);
+        seen.push(box.foeView, box.step(v.legal[0].choice, last.choice, '5,6,7,8'), box.after(v.legal[0].choice, last.choice, '5,6,7,8').foeView);
+      }
+      return 0;
+    } };
+    const tank = team(TEAMS.Kanto).map((s, i) => i ? s : { ...s, species: 'Blastoise', name: 'Blastoise', item: 'Leftovers', ability: 'Torrent', moves: ['Splash'] }).filter((s, i, all) => all.findIndex(x => x.species === s.species) === i);
+    const r = await playMatch({ seed: '10,11,12,13', maxTurns: 2, teams: [tank, squad(item)], bots: [spy, foe] });
+    assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+    return seen;
+  };
+  const [band, lum] = [await probe('Choice Band', 'Raichu'), await probe('Lum Berry', 'Blastoise')];
+  assert.equal(band.length, 18);
+  assert.deepEqual(band, lum);
+  const at = (view, name) => view.mine.find(p => p.species === name), first = band[3], second = band[12];
+  assert.deepEqual([at(first, 'Pinsir').item, at(first, 'Pinsir').moves.map(m => m.id).slice(0, 2)], ['choiceband', ['hiddenpowerbug', 'return']]);
+  assert.ok(at(first, 'Pinsir').stats.atk > at(band[0], 'Pinsir').stats.atk);
+  assert.ok(at(first, 'Blastoise')); assert.ok(!at(first, 'Raichu'));
+  assert.equal(at(first, 'Blastoise').item, 'leftovers');
+  assert.equal(second.legal.filter(o => o.type === 'move').length, 1, 'a guessed Choice Band locks the move that it used');
+  assert.ok(band[9].legal.filter(o => o.type === 'move').length > 1);
+});
 test('sandbox resets baseStoredStats.hp and substitute HP on seen foes', async () => {
   // Both spreads have identical Speed and round to 76% public HP after Substitute against Splash,
   // while differing in secret max HP / substitute HP (95 vs 80).

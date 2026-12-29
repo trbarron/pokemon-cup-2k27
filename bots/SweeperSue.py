@@ -6,7 +6,7 @@ Attack once or twice, then knock out everything. The other three Pokemon play li
 
 import pokemoncup as cup
 
-RULES_VERSION = 2
+RULES_VERSION = 3
 
 
 def setup_move(mon):

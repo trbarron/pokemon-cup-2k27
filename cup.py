@@ -12,17 +12,20 @@ A bot is a .py file or a house bot: random, maxdamage, heuristic or search.
 A squad is a text file or a starter squad: Kanto, Johto, Power or Control.
 
 The battle simulator is a JavaScript program. The first run downloads it, and also Node.js if this
-computer does not have it, into this folder. Nothing is installed anywhere else.
+computer does not have it, into this folder. If your bot uses numpy, it also downloads numpy.
+Nothing is installed anywhere else.
 """
 
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 LOCAL = ROOT / ".cup"
+PACKAGES = LOCAL / f"python-{sys.version_info[0]}.{sys.version_info[1]}"
 NODE_PACKAGE = "nodejs-wheel-binaries==24.19.0"
 SCRIPTS = {"check": "check-bot.js", "squad": "check-squad.js", "play": "play.js", "watch": "watch.js"}
 
@@ -52,6 +55,21 @@ def find_node():
     return str(node), [str(node), str(home / "lib" / "node_modules" / "npm" / "bin" / "npm-cli.js")]
 
 
+def find_numpy(bots):
+    """Downloads the cup's version of numpy if one of these bots uses it, and it is not there."""
+    uses = re.compile(r"^\s*(import|from)\b.*\bnumpy\b", re.M)
+    if not any(uses.search(pathlib.Path(b).read_text(encoding="utf-8", errors="replace")) for b in bots if b.endswith(".py") and os.path.isfile(b)):
+        return
+    package = re.search(r"^numpy==[\d.]+", (ROOT / "docker" / "requirements.txt").read_text(), re.M)[0]
+    if (PACKAGES / f"{package.replace('==', '-')}.dist-info").exists():
+        return
+    print("Downloading numpy...", file=sys.stderr)
+    shutil.rmtree(PACKAGES, ignore_errors=True)
+    if subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-deps",
+                       "--only-binary", ":all:", "--target", str(PACKAGES), package]).returncode:
+        sys.exit("Could not download numpy. Make sure that pip works.")
+
+
 def main():
     if sys.version_info < (3, 12):
         sys.exit("This needs Python 3.12 or later.")
@@ -60,7 +78,8 @@ def main():
     if len(sys.argv) < 3 or sys.argv[1] not in SCRIPTS:
         sys.exit(__doc__)
     node, npm = find_node()
-    env = {**os.environ, "PATH": os.path.dirname(node) + os.pathsep + os.environ.get("PATH", ""), "CUP_PYTHON": sys.executable}
+    env = {**os.environ, "PATH": os.path.dirname(node) + os.pathsep + os.environ.get("PATH", ""), "CUP_PYTHON": sys.executable, "CUP_PACKAGES": str(PACKAGES)}
+    find_numpy(sys.argv[2:])
     lock, done = ROOT / "package-lock.json", ROOT / "node_modules" / ".cup-installed"
     if not (done.exists() and done.read_bytes() == lock.read_bytes()):
         print("Downloading the battle simulator...", file=sys.stderr)

@@ -1,0 +1,4 @@
+# The only packages that bots get. cup.py also reads the version. The hashes are for Linux on ARM and on x86.
+numpy==2.6.0 \
+    --hash=sha256:15da4b65ce6dec765761d0c82586a3af717ea968b87b7bc7c1e86652245508e4 \
+    --hash=sha256:9c1737987e8ec612b39a357447e3a6a4d5dbb385b05aa234ea913b2dacd3ecf4

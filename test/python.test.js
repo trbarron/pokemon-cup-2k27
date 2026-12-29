@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -183,6 +183,83 @@ assert box.step([0, 9], foe) is None
 return max(g.legal_actions, key=worth)`));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
+test('a bot can look many turns ahead, with its own guess', async () => {
+  const r = await play(bot(`if g.phase != "move": return g.legal_actions[0]
+name = g.foe_active.species
+move = cup.SPECIES[name]["moves"][0]
+box = cup.sandbox({name: {"moves": [move], "item": "Leftovers", "nature": "Bold", "evs": {"hp": 252}}})
+seen = box.foe_state.active
+assert move in seen.moves or len(g.foe_active.moves) == 4, (move, seen.moves)
+assert seen.item == "leftovers" or g.foe_active.item is not None
+assert box.state is g
+pick = lambda s: s.legal_actions[0] if s.legal_actions else None
+deep = 0
+while box.state.phase != "over" and deep < 60:
+    mine, foe = pick(box.state), pick(box.foe_state)
+    assert mine or foe
+    flat = box.step(mine, foe, seed=deep)
+    if not foe: assert box.after(mine, [0, 0], seed=deep) is None
+    box, deep = box.after(mine, foe, seed=deep), deep + 1
+    assert [p.hp for p in flat.team] == [p.hp for p in box.state.team] and flat.phase == box.state.phase
+assert deep > 0 and box.state.winner in ("me", "foe", "tie", None)
+if box.state.winner:
+    assert box.after(None, None) is None
+    assert {box.state.winner, box.foe_state.winner} in ({"me", "foe"}, {"tie"})
+return g.legal_actions[0]`));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+test('a guess that breaks the rules has a clear error', async () => {
+  const r = await play(bot(`if g.phase != "move" or g.turn > 1: return g.legal_actions[0]
+name = g.foe_active.species
+other = next(s for s in cup.SPECIES if s not in [p.species for p in g.foe_team])
+for guess, why in [([1], "dictionary"), ({other: {}}, "not in the opposing squad"), ({name: {"moves": ["splashy"]}}, "cannot have the move"), ({name: {"moves": ["surf"] * 5}}, "not more than 4"),
+    ({name: {"item": "lifeorb"}}, "no item"), ({name: {"ability": "Wonder Guard"}}, "cannot have the ability"), ({name: {"nature": "Happy"}}, "no nature"), ({name: {"evs": {"hp": 252, "atk": 252, "def": 252}}}, "510"),
+    ({name: {"evs": {"hp": 1.5}}}, "whole numbers"), ({name: {"ivs": {"hp": 32}}}, "0 to 31"), ({name: {"level": 5}}, "not one of"), ({p.species: {"brought": True} for p in g.foe_team}, "cannot be picks")]:
+    try:
+        cup.sandbox(guess)
+        assert False, guess
+    except ValueError as e:
+        assert why in str(e), (why, str(e))
+for _ in range(64): cup.sandbox({name: {}})
+try:
+    cup.sandbox()
+    assert False
+except ValueError as e:
+    assert "64" in str(e)
+return g.legal_actions[0]`));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+test('a bot can save 2000 states for each decision', async () => {
+  const r = await play(bot(`if g.phase != "move" or g.turn > 1: return g.legal_actions[0]
+box = cup.sandbox()
+for i in range(2000): box.after(g.legal_actions[0], box.foe_state.legal_actions[0], seed=i)
+try:
+    box.after(g.legal_actions[0], box.foe_state.legal_actions[0])
+    assert False
+except ValueError as e:
+    assert "2000" in str(e)
+return g.legal_actions[0]`), { options: { clock: 200 } });
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+const numpy = { skip: spawnSync(process.env.CUP_PYTHON ?? 'python3', ['-c', 'import numpy']).status !== 0 && 'numpy is not installed for this Python' };
+test('bots can use numpy, and it has no files, no clock and no random seed of its own', numpy, async () => {
+  const code = `import numpy as np
+from numpy.linalg import solve
+class Num:
+    def pick(self, g):
+        return np.random.default_rng().permutation(6)[:4]
+    def move(self, g):
+        assert abs(solve(np.eye(2) * 2, np.ones(2)).sum() - 1) < 1e-9 and np.fft.fft(np.ones(4))[0] == 4
+        print("draw", np.random.rand(), np.random.default_rng().random(), np.random.RandomState().rand(), np.random.Generator(np.random.PCG64()).random())
+        return np.random.default_rng().choice(g.legal_actions)
+`;
+  const [a, b] = [await play(file(code), { keepLog: true }), await play(file(code), { keepLog: true })];
+  assert.equal(a.stats[0].errors, 0, a.stats[0].lastError); assert.deepEqual(clean(a), clean(b));
+  for (const expr of ['np.load', 'np.save', 'np.fromfile', 'np.memmap', 'np.datetime64', 'np.lib', 'np.testing', 'np.f2py', 'np.ctypeslib', 'np.random.mtrand', 'np.linalg._umath_linalg'])
+    await rejects(`import numpy as np\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
+  for (const name of ['ctypes', 'tofile', 'dump']) await rejects(`import numpy as np\nx = np.ones(1).${name}\n${cls('return [0, 0]')}`, new RegExp(name));
+  await rejects(`import numpy.testing\n${cls('return [0, 0]')}`, /import of 'numpy.testing'/);
+});
 test('a replay runs out of time at the same decision, whatever the speed of the computer', async () => {
   const path = bot('x = 0\nwhile g.turn <= 10 and x < 1_000_000 * min(g.turn, 3): x += 1\nreturn g.legal_actions[-1]'), match = { seed: '1,2,3,4', teams: teams(), keepLog: true };
   const live = await playMatch({ ...match, bots: [await pythonBot(path, { clock: 0.2 }), first] }), { outAt } = live.stats[0];
@@ -254,8 +331,9 @@ test('printing does not break the protocol', async () => {
 });
 test('unsafe or broken files are rejected with a reason', async () => {
   await rejects(`import os\n${cls('return [0, 0]')}`, /import of 'os' is not allowed/);
-  await rejects(`import time\n${cls('return [0, 0]')}`, /import of 'time'/);
+  for (const name of ['time', 're', 'scipy']) await rejects(`import ${name}\n${cls('return [0, 0]')}`, new RegExp(`import of '${name}'`));
   await rejects(cls('return eval("1")'), /use of 'eval'/);
+  await rejects(cls('return __builtins__["__import__"]("os")'), /use of '__builtins__'/);
   await rejects(cls('return player.__class__'), /dunder/);
   await rejects(cls('return (x for x in []).gi_frame'), /gi_frame/);
   await rejects('class B:\n    pass\n', /no bot class found/);
@@ -265,8 +343,8 @@ test('unsafe or broken files are rejected with a reason', async () => {
   await rejects(`#${'x'.repeat(525000)}\n${cls('return [0, 0]')}`, /too large/);
 });
 test('allowed modules do not leak their internals', async () => {
-  for (const expr of ['random._os', 'random.SystemRandom', 'random.main', 'collections._sys', 'statistics.sys', 'enum.sys', 'hashlib.io', 'json.codecs', 're.enum', 'string.Formatter', 'typing.evaluate_forward_ref', 'pokemoncup._call', 'pokemoncup._os'])
-    await rejects(`import random, collections, statistics, enum, hashlib, json, re, string, typing, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
+  for (const expr of ['random._os', 'random.SystemRandom', 'random.main', 'collections._sys', 'statistics.sys', 'enum.sys', 'hashlib.io', 'json.codecs', 'base64.main', 'base64.binascii', 'string.Formatter', 'typing.evaluate_forward_ref', 'pokemoncup._call', 'pokemoncup._os'])
+    await rejects(`import random, collections, statistics, enum, hashlib, json, base64, string, typing, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
   await rejects(`import operator, pokemoncup as cup\noperator.attrgetter("__globals__")(cup.damage)\n${cls('return [0, 0]')}`, /dunder/);
   await rejects(`import operator\noperator.methodcaller("__subclasses__")(object)\n${cls('return [0, 0]')}`, /dunder/);
   const r = await play(bot('return [0, id(1) % 2]'));
@@ -313,8 +391,8 @@ return g.legal_actions[0]`);
 test('check-bot accepts a good bot, and bots have no model calls', async () => {
   const run = p => new Promise(ok => execFile('node', ['scripts/check-bot.js', p, 'Kanto'], (err, stdout, stderr) => ok(stdout + stderr)));
   assert.match(await run(bot('return g.legal_actions[0]')), /4 games, no errors[\s\S]*replays identically/);
-  assert.match(await run(bot('assert cup.RULES_VERSION == 2\nreturn g.legal_actions[0]', 'RULES_VERSION = 2')), /ok    rules version 2[\s\S]*replays identically/);
-  assert.match(await run(bot('return g.legal_actions[0]', 'RULES_VERSION = 1')), /FAIL  the bot is for rules version 1, and the current version is 2/);
+  assert.match(await run(bot('assert cup.RULES_VERSION == 3\nreturn g.legal_actions[0]', 'RULES_VERSION = 3')), /ok    rules version 3[\s\S]*replays identically/);
+  assert.match(await run(bot('return g.legal_actions[0]', 'RULES_VERSION = 1')), /FAIL  the bot is for rules version 1, and the current version is 3/);
   assert.match(await run(bot('cup.ask_large("hi")\nreturn g.legal_actions[0]')), /FAIL[\s\S]*ask_large/);
 });
 test('ordinary Python still works inside the sandbox', async () => {
@@ -326,7 +404,7 @@ import collections.abc
 from enum import Enum
 from typing import NamedTuple
 from functools import lru_cache
-import math, itertools, heapq, statistics, copy, json, re
+import math, itertools, heapq, statistics, copy, json, base64, zlib, struct
 
 class Kind(Enum):
     A = 1
@@ -341,7 +419,7 @@ class Uses:
     def move(self, player, g):
         d = defaultdict(int); d["x"] += int(f(4)) + Pair(1).a
         assert isinstance([], Iterable) and isinstance([], collections.abc.Sequence)
-        assert json.loads(json.dumps({"a": 1}))["a"] == int(re.search(r"\\d+", "a1b").group(0))
+        assert json.loads(json.dumps({"a": 1}))["a"] == struct.unpack("<h", zlib.decompress(base64.b85decode(base64.b85encode(zlib.compress(struct.pack("<h", 1))))))[0]
         copy.deepcopy(g); heapq.nsmallest(1, [2, 1]); statistics.mean([1, 2]); Counter("aa")
         Note().seen.append(Kind.A)
         return max(g.legal_actions)
