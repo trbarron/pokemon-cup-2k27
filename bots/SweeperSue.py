@@ -6,6 +6,8 @@ Attack once or twice, then knock out everything. The other three Pokemon play li
 
 import pokemoncup as cup
 
+RULES_VERSION = 2
+
 
 def setup_move(mon):
     """The index of the move that raises Attack or Special Attack, or None."""

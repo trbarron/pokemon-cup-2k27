@@ -4,7 +4,6 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRNG } from './dex.js';
 import { makeScorer } from '../bots/heuristic.js';
-import { ModelDesk } from './models.js';
 import { containerCommand } from './container.js';
 
 const WORKER = fileURLToPath(new URL('../python/worker.py', import.meta.url));
@@ -79,7 +78,6 @@ class Worker {
       env: { PATH: process.env.PATH, PYTHONHASHSEED: '0', ...(container && Object.fromEntries(['HOME', 'DOCKER_HOST', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]))) },
     });
     this.waiting = null;
-    this.inFlight = false;
     this.lastLeft = 0;
     let buffer = '';
     this.child.stdout.setEncoding('utf8').on('data', chunk => {
@@ -90,11 +88,8 @@ class Worker {
         buffer = buffer.slice(at + 1);
         let message;
         try { message = JSON.parse(line); } catch { return this.fail(new Error('it sent something unreadable')); }
-        if ('ask' in message) {
-          if (this.inFlight) return this.fail(new Error('concurrent bot requests are not allowed'));
-          this.inFlight = true;
-          this.reply(message);
-        } else this.settle(message);
+        if ('ask' in message) this.reply(message);
+        else this.settle(message);
       }
     });
     this.child.stdin.on('error', () => {});
@@ -102,30 +97,25 @@ class Worker {
     this.child.on('exit', () => this.fail(new Error('its process stopped. It possibly used too much memory')));
   }
   send(message) { this.child.stdin.write(JSON.stringify(message) + '\n'); }
-  async reply(q) {
+  reply(q) {
     let answer;
     try {
       if (!this.desk) throw new Error('that only works inside pick() and move()');
-      if (q.op === 'model') this.pause(); // waiting for a model doesn't use the bot's time
-      answer = { re: q.ask, ok: (q.op === 'model' ? await this.models.ask(q) : q.op === 'calls_left' ? this.models.left(q.kind) : this.desk.answer(q)) ?? null };
+      answer = { re: q.ask, ok: this.desk.answer(q) ?? null };
     } catch (err) {
-      if (err.fatal) return this.fail(err);
       answer = { re: q.ask, error: err.message };
-    } finally {
-      this.inFlight = false;
-      if (q.op === 'model') this.resume();
     }
     if (!this.dead) this.send(answer);
   }
-  arm(w) { w.paused = false; w.since = performance.now(); w.timer = setTimeout(() => this.fail(Object.assign(new Error('out of time, and the bot had to be stopped'), { timeout: true })), w.left); }
-  pause() { const w = this.waiting; if (w && !w.paused) { w.paused = true; clearTimeout(w.timer); w.left = Math.max(1, w.left - (performance.now() - w.since)); } }
-  resume() { const w = this.waiting; if (w && w.paused) this.arm(w); }
   /** Waits for the next message that isn't a question. */
   next(ms) {
     if (this.dead) return Promise.reject(this.dead);
-    return new Promise((ok, bad) => { this.waiting = { ok, bad, left: ms }; this.arm(this.waiting); });
+    return new Promise((ok, bad) => {
+      const timer = setTimeout(() => this.fail(Object.assign(new Error('out of time, and the bot had to be stopped'), { timeout: true })), ms);
+      this.waiting = { ok, bad, timer, ends: performance.now() + ms };
+    });
   }
-  settle(message) { const w = this.waiting; this.waiting = null; if (w) { this.lastLeft = Math.max(0, w.left - (w.paused ? 0 : performance.now() - w.since)); clearTimeout(w.timer); w.ok(message); } }
+  settle(message) { const w = this.waiting; this.waiting = null; if (w) { this.lastLeft = Math.max(0, w.ends - performance.now()); clearTimeout(w.timer); w.ok(message); } }
   fail(err) {
     if (!this.dead) this.stop?.();
     this.dead ??= err;
@@ -156,7 +146,7 @@ export async function pythonBot(path, { clock = CLOCK_S, output = 'ignore', cont
      * recorded game: the clock then runs out at the same decision, however fast this computer is.
      * If the process dies, decide() throws an error with `crashed`, and the match must be abandoned.
      */
-    async open(player, models = new ModelDesk(), replay = null) {
+    async open(player, replay = null) {
       const total = replay ? clock * 10 : clock;
       const worker = new Worker(path, { limit: total, output, container, runId });
       let turn = 0, left = total, outAt = null;
@@ -169,14 +159,12 @@ export async function pythonBot(path, { clock = CLOCK_S, output = 'ignore', cont
           if (left <= 0 || (replay?.outAt && turn >= replay.outAt)) throw late();
           const actions = actionsOf(view);
           worker.desk = new Desk(view, actions, sandbox);
-          worker.models = models;
-          models.turn = view.turn; // for the show
           const { legal, ...rest } = view, theirs = foeFallback?.();
           worker.send({ move: id, player, seed: rng.random(0x7fffffff), state: { ...rest, id: 0, actions, history: history?.() ?? [],
             foe_fallback: theirs ? actionOf(theirs, view.foe, view.foe.find(p => p.active)?.moves ?? []) : null } });
           const result = await worker.next(left * 1000 + GRACE_MS).catch(err => {
             if (err.timeout) { left = 0; throw late(); }
-            throw err.fatal ? err : Object.assign(new Error(`${name} crashed: ${err.message}`), { fatal: true, crashed: true });
+            throw Object.assign(new Error(`${name} crashed: ${err.message}`), { fatal: true, crashed: true });
           });
           const hostLeft = Math.max(0, (worker.lastLeft - GRACE_MS) / 1000);
           const reported = typeof result.clock === 'number' && Number.isFinite(result.clock) ? result.clock : 0;

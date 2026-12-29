@@ -13,17 +13,16 @@ Do these steps in sequence. The sections below give the details.
    npm run pokemon:queue -- pull ~/cups/2k27
    ```
 
-3. In this repository, check the cup. Model calls stay off unless you add `--live-models`. Tell each author about a problem with their entry:
+3. In this repository, check the cup. Tell each author about a problem with their entry:
 
    ```sh
    npm run cup -- check ~/cups/2k27
    ```
 
-4. Add `models` to `cup.json`, and set `OPENROUTER_API_KEY`.
-5. Play the cup with `run`.
-6. Check the results with `audit`.
-7. If the organizer tells you to, use `playoff`.
-8. Make the page for the stream with `show`.
+4. Play the cup with `run`.
+5. Check the results with `audit`.
+6. If the organizer tells you to, use `playoff`.
+7. Make the page for the stream with `show`.
 
 Keep the cup folder out of this repository. It contains the entries.
 
@@ -124,29 +123,12 @@ The file needs no network. You can also send it to other people.
 | `entries` | Each entry has a `name`, a `bot` and a `squad`. The `author` is optional |
 | `bot` | The name of a house bot, or the path to a `.py` file |
 | `squad` | The name of a starter squad, or the path to a text file |
-| `models` | Remove this field to stop model calls. Use `{ "maxSpendUsd": 50 }` to permit them |
 
-The organizer calculates the maximum possible cost before it starts. If the cost can be more than `maxSpendUsd`, the organizer does not start.
+These are the numbers of games with 10 games for each pairing:
 
-These are the maximum costs with 10 games for each pairing:
-
-| Entries | Games | Maximum cost |
-|---|---|---|
-| 8 | 280 | $34 |
-| 12 | 660 | $81 |
-| 20 | 1,900 | $232 |
-| 40 | 7,800 | $952 |
-
-## Model calls
-
-All the model calls go through [OpenRouter](https://openrouter.ai). You need one key for all the companies.
-
-1. Make a key on OpenRouter. Give the key a spending limit.
-2. Set `OPENROUTER_API_KEY`.
-3. Add `models` to `cup.json`.
-
-Before a cup starts, the organizer makes sure that the key is good. It also makes sure that each model is available at the expected price.
-
-The maximum cost of a game is about $0.12 for the two bots together. The results file keeps the answers and the cost of each call. Thus a replay or an audit does not call the models again.
-
-If a model service fails, the organizer plays the game again. The failure does not count as a crash. If a filter or a model refuses the text from a bot, the bot loses that call.
+| Entries | Games |
+|---|---|
+| 8 | 280 |
+| 12 | 660 |
+| 20 | 1,900 |
+| 40 | 7,800 |

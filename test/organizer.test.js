@@ -59,8 +59,8 @@ test('a tie for first place goes to a playoff between only the tied entries', as
   assert.equal(more.code, 0, more.out); // again: nothing left to play
 });
 test('bad settings are all reported together', () => {
-  const d = cupDir({ gamesPerPairing: 3, models: {}, entries: [entry('x'), entry('Same', '../../etc/passwd'), entry('same', 'random', 'Nowhere')] });
-  assert.throws(() => loadCup(d), err => ['even number', '3 to 24', 'no bot called', 'used twice', 'no squad called', 'maxSpendUsd'].every(s => err.message.includes(s)));
+  const d = cupDir({ gamesPerPairing: 3, entries: [entry('x'), entry('Same', '../../etc/passwd'), entry('same', 'random', 'Nowhere')] });
+  assert.throws(() => loadCup(d), err => ['even number', '3 to 24', 'no bot called', 'used twice', 'no squad called'].every(s => err.message.includes(s)));
 });
 test('a cup killed mid-run and resumed gives the same results as one left alone', async () => {
   const settings = { gamesPerPairing: 30 }, a = cupDir(settings), b = cupDir(settings);
@@ -93,37 +93,24 @@ test('a ledger refuses to record a game twice', () => {
   const l = new Ledger(join(cupDir(), 'r.jsonl'), 'x'); l.append({ id: '0-1-0' });
   assert.throws(() => l.append({ id: '0-1-0' }), /already has a result/); l.close();
 });
-test('a cup with models needs headroom, records calls, and replays them for free', async () => {
-  const d = cupDir({ models: { maxSpendUsd: 0.01 } });
-  writeFileSync(join(d, 'Asks.py'), 'import pokemoncup as cup\nclass Asks:\n    def move(player, g):\n        a = cup.ask_jev(str(g.turn), [str(x) for x in g.legal_actions])\n        return g.legal_actions[a[0]] if a else g.legal_actions[0]\n');
-  const cup = loadCup(d); cup.entries[0].bot = join(d, 'Asks.py');
-  let live = 0;
-  const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0], usd: 0.001 }; };
-  const game = schedule(3, 2)[0], first = await (await cupPlayer(cup, { provider }))(game);
-  assert.equal(first.record.calls[0].length, 5); assert.equal(live, 5);
-  const again = await (await cupPlayer(cup, { provider }))(game, { recorded: first.record });
-  assert.equal(live, 5); assert.deepEqual(again.record.picked, first.record.picked); assert.equal(again.record.turns, first.record.turns);
-});
-test('a crash replays the game on the same dice and the same model answers, and the third one loses it', async () => {
+test('a crash replays the game on the same dice, and the third one loses it', async () => {
   // Sending far too much data at once kills the bot's process.
-  const bomb = 'cup.ask_large("x" * 2_000_000)', code = (name, body) => `import pokemoncup as cup\nclass ${name}:\n    def move(self, g):\n        ${body}\n        return g.legal_actions[a[0]] if a else g.legal_actions[0]\n`;
-  const d = cupDir({ models: { maxSpendUsd: 9 } }), cup = loadCup(d), game = schedule(3, 2)[0], ask = 'a = cup.ask_jev(str(g.turn), [str(x) for x in g.legal_actions]) if len(g.legal_actions) > 1 else None';
+  const code = (name, body) => `import pokemoncup as cup\nimport random\nclass ${name}:\n    def move(self, g):\n        ${body}\n        return random.choice(g.legal_actions)\n`;
+  const d = cupDir(), cup = loadCup(d), game = schedule(3, 2)[0];
   const use = (i, name, body) => { const p = join(d, `${name}.py`); writeFileSync(p, code(name, body)); cup.entries[i].bot = p; };
-  let live = 0;
-  const provider = async r => { live++; return { answer: { index: r.options.length - 1, confidence: 1 }, tokens: [5, 0], usd: 0.001 }; };
-  use(0, 'Asks', ask); use(1, 'Bombs', `${ask}\n        if g.turn == 3: ${bomb}`);
-  const lost = await (await cupPlayer(cup, { provider }))(game);
+  use(0, 'Steady', 'pass'); use(1, 'Bombs', 'if g.turn == 3: cup.sandbox().step([0] * 2_000_000, [0, 0])');
+  const lost = await (await cupPlayer(cup))(game);
   assert.deepEqual([lost.record.winner, lost.record.forfeit, lost.record.crashes], [0, 1, [0, 3]]); assert.match(lost.error, /Bombs crashed: it sent too much data/);
-  assert.ok(live >= 4 && live <= 8, `${live} calls: the earlier answers are used again`);
   assert.deepEqual((await (await cupPlayer(cup))(game, { recorded: lost.record })).record, lost.record);
   const row = standings(['Ann1', 'Bob1', 'Cat1'], [game], new Map([[game.id, lost.record]])).rows.find(r => r.name === 'Bob1');
   assert.deepEqual([row.losses, row.crashes], [1, 3]);
   // One crash that does not come back, such as a computer problem, changes nothing.
-  use(1, 'Calm', ask);
-  const calm = await (await cupPlayer(cup, { provider }))(game);
-  let calls = 0;
-  const shaky = await (await cupPlayer(cup, { provider: async r => { if (++calls === 7) throw Object.assign(new Error('gone'), { fatal: true, crashed: true }); return provider(r); } }))(game);
-  assert.equal(shaky.record.crashes[0] + shaky.record.crashes[1], 1); assert.equal(shaky.record.forfeit, null);
+  use(1, 'Calm', 'pass');
+  const calm = await (await cupPlayer(cup))(game);
+  let gone = false;
+  const onEvent = e => { if (!gone && e.type === 'commit' && e.turn === 4) { gone = true; throw Object.assign(new Error('gone'), { crashed: true, side: 1 }); } };
+  const shaky = await (await cupPlayer(cup))(game, { onEvent });
+  assert.deepEqual(shaky.record.crashes, [0, 1]); assert.equal(shaky.record.forfeit, null);
   assert.deepEqual([shaky.record.winner, shaky.record.turns, shaky.record.picked], [calm.record.winner, calm.record.turns, calm.record.picked]);
 });
 test('standings can be read while cup.lock is held', async () => {
@@ -136,11 +123,11 @@ test('standings can be read while cup.lock is held', async () => {
     assert.match(r.out, /6 of 6 games/);
   } finally { release(); }
 });
-test('cup check keeps models off by default and validates audit percent', async () => {
-  const d = cupDir({ models: { maxSpendUsd: 50 } });
+test('cup check passes good entries, and audit validates its percent', async () => {
+  const d = cupDir();
   const check = await cli('check', d).done;
   assert.equal(check.code, 0, check.out);
-  assert.match(check.out, /models off for check/);
+  assert.match(check.out, /3 entries, 6 games/);
   const d2 = cupDir();
   assert.equal((await cli('run', d2).done).code, 0);
   for (const bad of ['0', 'abc', '150']) {

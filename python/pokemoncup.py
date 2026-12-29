@@ -22,11 +22,12 @@ import json as _json
 import os as _os
 
 __all__ = [
+    "RULES_VERSION",
     "USE_MOVE", "SWITCH", "PICK_TEAM", "STRUGGLE", "BattleState", "Pokemon", "MoveInfo", "MOVES", "SPECIES",
     "damage", "accuracy", "effectiveness", "speed", "outspeeds", "best_damage", "likely_moves", "sandbox",
-    "ask_large", "ask_small", "ask_jev", "calls_left",
 ]
 
+RULES_VERSION = 2  # the same as in src/pool.js
 USE_MOVE, SWITCH, PICK_TEAM, STRUGGLE = 0, 1, 2, 3
 
 
@@ -305,33 +306,6 @@ def likely_moves(mon):
 def best_damage(attacker, target):
     """The attacker's best damage() times accuracy(). Unseen opposing moves are guessed."""
     return max([damage(attacker, target, m) * accuracy(m, attacker._state) for m in likely_moves(attacker)], default=0)
-
-
-_ask_model = None  # set by worker.py
-
-
-def ask_large(prompt, system="", company="anthropic"):
-    """Asks a large model: Claude Sonnet ("anthropic"), GPT Sol ("openai") or Gemini Helium ("google").
-    Returns its answer as text, or None if there isn't one. 1 call per game."""
-    return _ask_model("large", prompt=prompt, system=system, company=company)
-
-
-def ask_small(prompt, system="", company="anthropic"):
-    """Asks a small model: Claude Haiku ("anthropic"), GPT Luna ("openai") or Gemini Flash-Lite ("google").
-    Returns its answer as text, or None if there isn't one. 3 calls per game."""
-    return _ask_model("small", prompt=prompt, system=system, company=company)
-
-
-def ask_jev(prompt, options):
-    """Asks Jev to choose from a list of texts. Returns (index, confidence), or None. 5 calls per game."""
-    answer = _ask_model("jev", prompt=prompt, options=list(options))
-    return (answer["index"], answer["confidence"]) if answer else None
-
-
-def calls_left(size=None):
-    """How many "large", "small" or "jev" calls remain in this game. 0 when models are off.
-    Without an argument, returns all of them: {"large": 1, "small": 3, "jev": 5}."""
-    return _call("calls_left", kind=size)
 
 
 def sandbox():

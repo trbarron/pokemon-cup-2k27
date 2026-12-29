@@ -1,11 +1,12 @@
 # Trial results
 
-**Date:** 2026-12-27. **Setup:** Gen 3 single battles, 64 species, item clause, model calls off, Pokémon Showdown 0.11.11.
+**Date:** 2026-12-28. **Setup:** Gen 3 single battles, 64 species, item clause, Pokémon Showdown 0.11.11.
 
 **Decisions:**
 
 - The cup uses single battles. Each bot brings six Pokémon and picks four.
 - There are no bans.
+- Bots cannot call AI models. In our tests, the calls did not increase the win rate of a bot.
 
 ## Bots
 
@@ -13,12 +14,12 @@ The two bots play each game two times and exchange squads. The margin is the 95%
 
 | First bot | Second bot | Squads | Games | First bot won |
 |---|---|---|---|---|
-| Max Damage Max | Random Randy | Starter | 192 | 95% ± 7 |
-| Heuristic Hank | Random Randy | Starter | 192 | 98% ± 7 |
+| Max Damage Max | Random Randy | Starter | 192 | 96% ± 7 |
+| Heuristic Hank | Random Randy | Starter | 192 | 99% ± 7 |
 | Search Sage | Random Randy | Starter | 32 | 97% ± 17 |
 | Heuristic Hank | Max Damage Max | Starter | 640 | 72% ± 4 |
 | Heuristic Hank | Max Damage Max | Random | 2,400 | 71% ± 2 |
-| Search Sage | Max Damage Max | Starter | 64 | 87% ± 12 |
+| Search Sage | Max Damage Max | Starter | 64 | 85% ± 12 |
 | Search Sage | Heuristic Hank | Starter | 128 | 70% ± 9 |
 | Search Sage | Heuristic Hank | Random | 600 | 55% ± 4 |
 
@@ -37,11 +38,11 @@ Two bots each played 4,000 games against a copy of themselves with random squads
 
 | Strongest | Win rate | Weakest | Win rate |
 |---|---|---|---|
-| Kangaskhan | 60% | Camerupt | 41% |
+| Kangaskhan | 60% | Camerupt | 40% |
 | Lanturn | 58% | Sableye | 42% |
-| Quagsire | 58% | Togetic | 43% |
-| Primeape | 57% | Venomoth | 44% |
-| Electabuzz | 56% | Haunter | 45% |
+| Primeape | 57% | Togetic | 43% |
+| Charizard | 56% | Venomoth | 44% |
+| Electabuzz | 56% | Altaria | 45% |
 
 - 52 of the 64 species have a win rate from 45% to 55%.
 - The starters are Charizard at 56%, Blastoise at 56% and Venusaur at 47%.
@@ -52,10 +53,10 @@ Heuristic Hank played against Max Damage Max.
 
 | Squad | Win rate |
 |---|---|
+| Power | 54% |
 | Kanto | 52% |
-| Power | 52% |
-| Control | 48% |
-| Johto | 48% |
+| Johto | 49% |
+| Control | 45% |
 
 ## Strong sets
 

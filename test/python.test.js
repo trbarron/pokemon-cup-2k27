@@ -260,8 +260,8 @@ test('unsafe or broken files are rejected with a reason', async () => {
   await rejects(`#${'x'.repeat(525000)}\n${cls('return [0, 0]')}`, /too large/);
 });
 test('allowed modules do not leak their internals', async () => {
-  for (const expr of ['random._os', 'random.SystemRandom', 'random.main', 'collections._sys', 'statistics.sys', 'enum.sys', 'hashlib.io', 'string.Formatter', 'typing.evaluate_forward_ref', 'pokemoncup._call', 'pokemoncup._os'])
-    await rejects(`import random, collections, statistics, enum, hashlib, string, typing, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
+  for (const expr of ['random._os', 'random.SystemRandom', 'random.main', 'collections._sys', 'statistics.sys', 'enum.sys', 'hashlib.io', 'json.codecs', 're.enum', 'string.Formatter', 'typing.evaluate_forward_ref', 'pokemoncup._call', 'pokemoncup._os'])
+    await rejects(`import random, collections, statistics, enum, hashlib, json, re, string, typing, pokemoncup\nx = ${expr}\n${cls('return [0, 0]')}`, /has no attribute/);
   await rejects(`import operator, pokemoncup as cup\noperator.attrgetter("__globals__")(cup.damage)\n${cls('return [0, 0]')}`, /dunder/);
   await rejects(`import operator\noperator.methodcaller("__subclasses__")(object)\n${cls('return [0, 0]')}`, /dunder/);
   const r = await play(bot('return [0, id(1) % 2]'));
@@ -294,8 +294,8 @@ test('Struggle maps to [3, 0] and executes cleanly in a match', async () => {
 return g.legal_actions[0]`);
   const spyBot = await pythonBot(p);
   const origOpen = spyBot.open.bind(spyBot);
-  const wrapped = { name: spyBot.name, async open(player, models, replay) {
-    const inner = await origOpen(player, models, replay);
+  const wrapped = { name: spyBot.name, async open(player, replay) {
+    const inner = await origOpen(player, replay);
     return { name: inner.name, close: () => inner.close(), async decide(v, ctx) {
       if (v.legal.some(o => o.move === 'struggle')) seenStruggle.push(actionsOf(v));
       return inner.decide(v, ctx);
@@ -305,21 +305,12 @@ return g.legal_actions[0]`);
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
   assert.ok(seenStruggle.length > 0 && seenStruggle[0].some(a => a[0] === 3 && a[1] === 0));
 });
-test('check-bot --mock-models tests a model-calling bot and its replay tape', async () => {
-  const p = file(`import pokemoncup as cup
-class MockUser:
-    def move(self, g):
-        if cup.calls_left("jev") > 0 and len(g.legal_actions) > 1:
-            ans = cup.ask_jev("pick", [str(a) for a in g.legal_actions])
-            if ans is not None:
-                return g.legal_actions[ans[0]]
-        if cup.calls_left("small") > 0:
-            assert cup.ask_small("hi") is not None
-        return g.legal_actions[0]
-`);
-  const out = await new Promise((ok, bad) => execFile('node', ['scripts/check-bot.js', p, 'Kanto', '--mock-models'], (err, stdout, stderr) => err ? bad(new Error(stdout + stderr)) : ok(stdout)));
-  assert.match(out, /mock models on/);
-  assert.match(out, /replays identically/);
+test('check-bot accepts a good bot, and bots have no model calls', async () => {
+  const run = p => new Promise(ok => execFile('node', ['scripts/check-bot.js', p, 'Kanto'], (err, stdout, stderr) => ok(stdout + stderr)));
+  assert.match(await run(bot('return g.legal_actions[0]')), /4 games, no errors[\s\S]*replays identically/);
+  assert.match(await run(bot('assert cup.RULES_VERSION == 2\nreturn g.legal_actions[0]', 'RULES_VERSION = 2')), /ok    rules version 2[\s\S]*replays identically/);
+  assert.match(await run(bot('return g.legal_actions[0]', 'RULES_VERSION = 1')), /FAIL  the bot is for rules version 1, and the current version is 2/);
+  assert.match(await run(bot('cup.ask_large("hi")\nreturn g.legal_actions[0]')), /FAIL[\s\S]*ask_large/);
 });
 test('ordinary Python still works inside the sandbox', async () => {
   const r = await play(file(`from __future__ import annotations
@@ -330,7 +321,7 @@ import collections.abc
 from enum import Enum
 from typing import NamedTuple
 from functools import lru_cache
-import math, itertools, heapq, statistics, copy
+import math, itertools, heapq, statistics, copy, json, re
 
 class Kind(Enum):
     A = 1
@@ -345,6 +336,7 @@ class Uses:
     def move(self, player, g):
         d = defaultdict(int); d["x"] += int(f(4)) + Pair(1).a
         assert isinstance([], Iterable) and isinstance([], collections.abc.Sequence)
+        assert json.loads(json.dumps({"a": 1}))["a"] == int(re.search(r"\\d+", "a1b").group(0))
         copy.deepcopy(g); heapq.nsmallest(1, [2, 1]); statistics.mean([1, 2]); Counter("aa")
         Note().seen.append(Kind.A)
         return max(g.legal_actions)

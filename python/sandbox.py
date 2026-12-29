@@ -23,7 +23,7 @@ import types
 # Same list as Camel Up, minus time and uuid: matches must replay identically.
 ALLOWED_IMPORTS = {
     "math", "random", "itertools", "functools", "collections", "heapq",
-    "bisect", "statistics", "operator", "copy", "hashlib",
+    "bisect", "statistics", "operator", "copy", "hashlib", "json", "re",
     "dataclasses", "enum", "typing", "string", "array", "decimal", "fractions",
     # Game modules bots are documented to use.
     "pokemoncup", "playerinterface",
@@ -346,7 +346,7 @@ class TimedBot:
             need_instance = need_instance or is_bound
         self._cls = cls
         self._target = cls() if need_instance else cls
-        self.clock = clock_s  # seconds left; worker.py stops it during model calls
+        self.clock = clock_s  # seconds left
         self.timeouts = 0
 
     def move(self, player, g):
