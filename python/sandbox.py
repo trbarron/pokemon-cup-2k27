@@ -35,7 +35,7 @@ MAX_BOT_FILE_BYTES = 512 * 1024  # eight times the Camel Up limit
 
 BANNED_NAMES = {
     "exec", "eval", "compile", "open", "input", "breakpoint", "__import__",
-    "globals", "locals", "vars", "memoryview", "exit", "quit", "help",
+    "globals", "locals", "vars", "memoryview", "exit", "quit", "help", "__builtins__",
 }
 
 # Non-dunder attributes that lead from a frame or generator back to real globals.
@@ -302,6 +302,11 @@ def load_bot_class(code, class_name):
 
     def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
         root = name.split(".")[0]
+        if type(fromlist) is list and (root == "numpy" or name in sys.modules):
+            # An import statement passes a tuple. Compiled code, such as numpy's array.sum(), passes a list and
+            # finds the module in sys.modules itself, so the bot gets nothing here.
+            importlib.import_module(name)
+            return None
         if level != 0 or root not in ALLOWED_IMPORTS or ("." in name and name not in ALLOWED_SUBMODULES):
             raise ImportError(f"import of '{name}' is not allowed")
         # "import a.b" binds a, while "from a.b import c" needs a.b itself.

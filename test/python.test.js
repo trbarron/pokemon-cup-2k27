@@ -333,6 +333,7 @@ test('unsafe or broken files are rejected with a reason', async () => {
   await rejects(`import os\n${cls('return [0, 0]')}`, /import of 'os' is not allowed/);
   for (const name of ['time', 're', 'scipy']) await rejects(`import ${name}\n${cls('return [0, 0]')}`, new RegExp(`import of '${name}'`));
   await rejects(cls('return eval("1")'), /use of 'eval'/);
+  await rejects(cls('return __builtins__["__import__"]("os")'), /use of '__builtins__'/);
   await rejects(cls('return player.__class__'), /dunder/);
   await rejects(cls('return (x for x in []).gi_frame'), /gi_frame/);
   await rejects('class B:\n    pass\n', /no bot class found/);

@@ -58,7 +58,28 @@ test('memory and process limits stop a greedy program', options, async () => {
 test('the container has the pinned numpy, with one thread', options, async () => {
   const version = /^numpy==([\d.]+)/m.exec(readFileSync('docker/requirements.txt', 'utf8'))[1];
   assert.match((await raw('import os, numpy\nprint("numpy", numpy.__version__, (numpy.ones((300, 300)) @ numpy.ones((300, 300))).sum(), "threads", len(os.listdir("/proc/self/task")))')).out, new RegExp(`numpy ${version.replaceAll('.', '\\.')} 27000000\\.0 threads 1\\n`));
-  const r = await play(file('Num', 'import numpy as np\nclass Num:\n    def move(self, g):\n        return np.random.default_rng().choice(g.legal_actions)\n'));
+  // On some versions of Python, numpy's compiled code imports more of numpy through the bot's guarded import.
+  const r = await play(file('Num', `import copy
+import numpy as np
+class Num:
+    def move(self, g):
+        rng, a = np.random.default_rng(), np.arange(12, dtype=np.float32).reshape(3, 4)
+        tries = [lambda: a.sum() + a.mean() + a.std() + a.var() + a.min() + a.max() + a.prod(), lambda: a.any() and a.all(), lambda: a.clip(1, 3), lambda: np.maximum(0, a @ a.T),
+            lambda: np.exp(a - a.max()) / np.exp(a - a.max()).sum(axis=1, keepdims=True), lambda: np.einsum("ij,kj->ik", a, a), lambda: np.argsort(a, axis=1), lambda: np.unique(a, return_counts=True),
+            lambda: np.percentile(a, 50) + np.median(a), lambda: np.histogram(a, bins=3), lambda: np.concatenate([a, a]), lambda: np.pad(a, 1), lambda: np.where(a > 3, a, 0), lambda: np.nanmean(a),
+            lambda: np.tensordot(a, a), lambda: np.cumsum(a), lambda: np.vectorize(lambda x: x + 1)(a), lambda: np.array2string(a) + str(a) + repr(a) + f"{a[0, 0]:.2f}", lambda: copy.deepcopy(a),
+            lambda: np.float32(1) / np.float32(0), lambda: np.log(np.zeros(2)), lambda: np.array([1, 2], dtype=np.int8) * 100, lambda: a.astype(np.float16).tobytes(), lambda: np.array(["a", "b"]) == "a",
+            lambda: np.array([(1, 2.0)], dtype=[("x", "i4"), ("y", "f4")])["y"], lambda: np.linalg.svd(a), lambda: np.linalg.inv(np.eye(3) * 2), lambda: np.linalg.norm(a), lambda: np.fft.rfft(a),
+            lambda: rng.normal(size=(3, 3)), lambda: rng.dirichlet(np.ones(4)), lambda: rng.choice(4, p=[0.1, 0.2, 0.3, 0.4]), lambda: rng.shuffle(np.arange(5)), lambda: np.random.RandomState(3).permutation(5),
+            lambda: np.sum([1, 2]), lambda: a.dot(a.T).trace(), lambda: a.round(1), lambda: np.ptp(a), lambda: np.lexsort((a[0], a[1])), lambda: np.interp(1.5, [1, 2], [3, 4]), lambda: np.triu(a), lambda: a.tolist()]
+        for i, f in enumerate(tries):
+            try: f()
+            except Exception as e: raise RuntimeError(f"numpy call {i}: {e!r}")
+        for bad in (lambda: a @ np.ones(3), lambda: np.linalg.inv(np.zeros((2, 2))), lambda: a.reshape(5, 5), lambda: a[9]):
+            try: bad()
+            except (ValueError, IndexError, np.linalg.LinAlgError): pass
+        return rng.choice(g.legal_actions)
+`));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
 test('a bot plays the same match in a container and outside it', options, async () => {
