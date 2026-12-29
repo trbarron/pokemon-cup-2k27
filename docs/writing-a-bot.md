@@ -223,6 +223,57 @@ after = box.step(g.legal_actions[0], foe_action, seed=1)
 
 To compare two actions, use the same `seed` for the two. Set `extra_turns` to a maximum of 5 to continue the simulation. Heuristic Hank then plays the two sides.
 
+### Mixed choices
+
+The two bots choose at the same time. If your bot always makes the same choice, the other bot can expect it. Thus the best answer is frequently a mix, such as "attack 70%, switch 30%".
+
+This example finds a mix. It makes a table with one row for each of your actions, and one column for each opposing action. The simulator gives a score for each cell. Then `solve` finds how frequently to play each row.
+
+```python
+import random
+import pokemoncup as cup
+
+def solve(table, rounds=1000):
+    """Returns the chance to play each row. A high score is good for your bot."""
+    row_totals = [0.0] * len(table)
+    column_totals = [0.0] * len(table[0])
+    counts = [0] * len(table)
+    row = 0
+    for _ in range(rounds):
+        counts[row] += 1
+        column_totals = [t + score for t, score in zip(column_totals, table[row])]
+        column = column_totals.index(min(column_totals))
+        row_totals = [t + line[column] for t, line in zip(row_totals, table)]
+        row = row_totals.index(max(row_totals))
+    return [count / rounds for count in counts]
+
+def score(state):
+    """The HP that the other side lost, minus the HP that your side lost."""
+    lost = lambda team: sum(100 - mon.hp_pct for mon in team)
+    return lost(state.foe_team) - lost(state.team) if state else -1000
+
+class MixBot:
+    def move(self, g):
+        box = cup.sandbox()
+        foe_actions = box.foe_state.legal_actions
+        if not foe_actions:
+            return g.fallback
+
+        def cell(mine, foe):
+            return sum(score(box.step(mine, foe, seed=seed, extra_turns=1)) for seed in (1, 2)) / 2
+
+        table = [[cell(mine, foe) for foe in foe_actions] for mine in g.legal_actions]
+        # The other bot is not perfect: half of the time, it plays at random.
+        table = [[(value + sum(line) / len(line)) / 2 for value in line] for line in table]
+        return random.choices(g.legal_actions, solve(table))[0]
+```
+
+`solve` makes the two sides play against each other many times. In each round, each side uses its best answer to all the earlier rounds of the other side. The result is near the best mix, but it is not exact.
+
+One simulation is not reliable, because luck changes the result. `solve` plans for the worst column, so one incorrect cell can hide a good action. Thus the example uses two seeds for each cell, and an opposing bot that is not perfect.
+
+This bot shows the method, but it is not a strong bot. It has no `pick`, thus it always brings the first four Pokémon. Copy `pick` from [`bots/StarterStan.py`](../bots/StarterStan.py), then change `score`. You can also use more seeds, or more than one `cup.sandbox()`. The actions of the opposing bot are different in each guess. Thus make a different table for each guess, and calculate the average of the mixes. Make sure that your bot does not use all of its clock.
+
 ## Notes
 
 Your bot can keep notes from turn to turn. Put the data on `self`:

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { playMatch } from '../src/engine.js';
@@ -69,6 +69,11 @@ class Weather:
         return g.legal_actions[0]
 `));
   assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
+});
+test('the mixed choices example in the guide plays a clean game', async () => {
+  const guide = readFileSync('docs/writing-a-bot.md', 'utf8'), example = /```python\n(import random\nimport pokemoncup as cup\n\ndef solve[\s\S]*?)```/.exec(guide)[1];
+  const r = await play(file(example));
+  assert.deepEqual([r.stats[0].errors, r.stats[0].invalid], [0, 0], r.stats[0].lastError);
 });
 test('every kind of action works, from every signature', async () => {
   const styles = [file('import random\nclass Plain:\n    def move(self, g):\n        return random.choice(g.legal_actions)\n'), file('import random\nclass Static:\n    def move(g):\n        return random.choice(g.legal_actions)\n'), bot('import random\nreturn random.choice(g.legal_actions)'),
