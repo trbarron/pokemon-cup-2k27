@@ -53,7 +53,7 @@ strong{font-weight:800}
 @media(min-width:640px){.know{display:grid;grid-template-columns:1fr 1fr;gap:6px 40px}.know li{margin:0}.know .full{grid-column:1/-1}.facts{grid-template-columns:1.25fr 1fr 1fr 1.15fr}.facts div{border-bottom:0}.facts div:nth-child(2n){border-right:2px solid #000}.g{display:grid;grid-template-columns:1fr 1fr}.g>section:nth-child(even){border-left:4px solid #000}.pool{grid-template-columns:repeat(16,1fr)}header{padding:22px 20px 18px}section{padding:14px 20px 16px}}
 ${SPECIES.map(n => `.${Dex.toID(n)}{background-image:url(data:image/png;base64,${b64(`sprites/${Dex.toID(n)}.png`)})}`).join('\n')}
 </style></head><body><main>
-<header><h1>Pokémon Cup 2k27</h1><p>Rules version ${RULES.version} · ${RULES.date}</p></header>
+<header><h1>Pokémon Cup 2k27</h1><p>Rules version ${RULES.version}</p></header>
 <div class="facts"><div><b>${SPECIES.length}</b>Pokémon in the pool</div><div><b>6</b>in your squad</div><div><b>4</b>picked per battle</div><div><b>Feb 14</b>last day to enter</div></div>
 <div class="g">
 ${step(1, 'Build a squad', `<p>Choose six different Pokémon. You set every move, item, ability and stat spread.</p><div class="card">${mon(lead)}<div><h3>${lead} @ ${star.item}</h3>${star.ability} · ${star.nature} · fast special attacker<br>${star.moves.join(', ')}</div></div>${six(mine)}`)}

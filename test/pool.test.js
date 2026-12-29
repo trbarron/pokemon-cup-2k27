@@ -20,7 +20,7 @@ test('every place that gives the rules version agrees', () => {
   assert.deepEqual(newest.slice(1), [String(version), String(version), date], 'the first row of "Versions"');
   for (const p of ['python/pokemoncup.py', 'docs/writing-a-bot.md', 'bots/StarterStan.py', 'bots/SweeperSue.py']) assert.match(read(p), new RegExp(`^RULES_VERSION = ${version}\\b`, 'm'), p);
   const poster = read('docs/infographic.html');
-  assert.ok(poster.includes(`Rules version ${version} · ${date}`) && poster.includes(`/tree/rules-v${version}<`), 'run scripts/build-infographic.js');
+  assert.ok(poster.includes(`<p>Rules version ${version}</p>`) && poster.includes(`/tree/rules-v${version}<`), 'run scripts/build-infographic.js');
 });
 test('the pool is in Pokedex order', () => {
   const nums = SPECIES.map(n => gen3.species.get(n).num);
