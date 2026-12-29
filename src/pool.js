@@ -1,5 +1,5 @@
 /** The rules that entrants build for. RULES.md says when to change this. Each version has a Git tag, such as rules-v2. */
-export const RULES = { version: 2, date: 'December 28, 2026' };
+export const RULES = { version: 3, date: 'December 29, 2026' };
 
 // The pool, in Pokedex order. Some of these can still evolve.
 export const POOL = {

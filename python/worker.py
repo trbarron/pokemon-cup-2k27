@@ -104,6 +104,8 @@ def main():
         if "move" not in message:
             continue
         random.seed(message["seed"])
+        if "numpy" in sys.modules:
+            sys.modules["numpy"].random.seed(message["seed"])
         before = bot.timeouts
         reply = {"done": message["move"]}
         try:

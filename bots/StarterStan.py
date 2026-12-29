@@ -2,7 +2,7 @@
 
 import pokemoncup as cup
 
-RULES_VERSION = 2
+RULES_VERSION = 3
 
 
 class StarterStan:

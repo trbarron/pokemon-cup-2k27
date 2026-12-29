@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: npm ci --ignore-scripts
-      - run: python3 -m pip install pytest
+      - run: python3 -m pip install pytest $(grep -o '^numpy==[0-9.]*' docker/requirements.txt)
       - run: npm run docs
       - run: pytest
       - run: npm test
@@ -29,6 +29,9 @@ jobs:
       - run: python3 cup.py check bots/StarterStan.py
       - run: python3 cup.py check bots/SweeperSue.py squads/sweeper.txt
       - run: python3 cup.py squad squads/example.txt
+      - run: |
+          printf 'import numpy as np\nclass Num:\n    def move(self, g):\n        return g.legal_actions[np.random.randint(len(g.legal_actions))]\n' > Num.py
+          python3 cup.py check Num.py
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20

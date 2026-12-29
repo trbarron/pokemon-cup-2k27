@@ -141,8 +141,10 @@ export function legalChoices(side) {
 /**
  * A sandbox for look-ahead, holding one guess at the hidden information. The foe's unseen picks, moves,
  * items and stats are guessed, and sleep and confusion timers are resampled. Call again for another guess.
+ * `own` replaces parts of the guess: { [species]: { moves, item, ability, nature, evs, ivs, brought } }, already checked.
+ * What the battle has shown always wins, and nothing here may depend on whether `own` is correct.
  */
-export function makeSandbox(battle, me, reveals, rng, foeRoster, snapshot = null) {
+export function makeSandbox(battle, me, reveals, rng, foeRoster, snapshot = null, own = {}) {
   let copy;
   if (snapshot) {
     copy = Battle.fromJSON(snapshot);
@@ -157,16 +159,21 @@ export function makeSandbox(battle, me, reveals, rng, foeRoster, snapshot = null
     const foe = copy.sides[1 - me];
     const unseen = foeRoster.filter(n => !reveals.get(foe.id, n).out);
     rng.shuffle(unseen);
+    const wanted = n => own[n]?.brought === true ? 1 : own[n]?.brought === false ? -1 : 0;
+    unseen.sort((a, b) => wanted(a) - wanted(b)); // the picks come from the end
     foe.pokemon.forEach((old, i) => {
       const seen = reveals.get(foe.id, old.name);
       const name = seen.out ? old.name : unseen.pop();
       const known = seen.out ? seen : { moves: [], item: null, ability: null };
       const abilities = Object.values(gen3.species.get(name).abilities);
-      const guess = [...known.moves, ...SCOUT[name].filter(m => !known.moves.includes(m))].slice(0, 4);
-      const set = { name, species: name, level: 100, nature: 'Serious', item: '', ability: rng.sample(abilities), gender: seen.out ? old.gender : '',
-        moves: guess, evs: { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } };
+      const mine = own[name] ?? {}, item = known.item ?? mine.item ?? '', anyAbility = rng.sample(abilities);
+      const guess = [...new Set([...known.moves, ...(mine.moves ?? []).map(publicMove), ...SCOUT[name]])].slice(0, 4);
+      const set = { name, species: name, level: 100, nature: mine.nature ?? 'Serious', item, ability: mine.ability ?? anyAbility, gender: seen.out ? old.gender : '',
+        moves: guess, evs: mine.evs ?? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 }, ivs: mine.ivs ?? { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } };
+      const typed = mine.moves?.find(m => publicMove(m) !== m), hiddenPower = typed && HIDDEN_POWER_TYPES.find(t => typed.endsWith(Dex.toID(t)));
       if (!seen.out) {
         const p = new Pokemon(set, foe);
+        if (hiddenPower) { p.hpType = p.baseHpType = hiddenPower; p.hpPower = p.baseHpPower = 70; }
         p.position = i;
         foe.team[foe.team.indexOf(old.set)] = p.set;
         foe.pokemon[i] = p;
@@ -179,8 +186,18 @@ export function makeSandbox(battle, me, reveals, rng, foeRoster, snapshot = null
       });
       old.moveSlots = old.baseMoveSlots.slice();
       // Nobody announces the type of a Hidden Power, so it is a guess too.
-      if (guess.includes('hiddenpower')) { old.hpType = old.baseHpType = rng.sample(HIDDEN_POWER_TYPES); old.hpPower = old.baseHpPower = 70; }
-      if (known.item === null) old.item = '';
+      if (guess.includes('hiddenpower')) { const any = rng.sample(HIDDEN_POWER_TYPES); old.hpType = old.baseHpType = hiddenPower ?? any; old.hpPower = old.baseHpPower = 70; }
+      if (known.item === null) {
+        old.item = item;
+        old.itemState = copy.initEffectState({ id: item, target: old });
+        // The real lock would show that the real item is a Choice Band. Work it out from the last move, which is public.
+        delete old.volatiles.choicelock;
+        const locked = gen3.items.get(item).isChoice && old.isActive && old.activeMoveActions > 0 && old.moveSlots.find(m => m.id === old.lastMove?.id);
+        if (locked) {
+          old.volatiles.choicelock = copy.initEffectState({ id: 'choicelock', name: 'choicelock', target: old, move: locked.id });
+          for (const m of old.moveSlots) m.disabled = m !== locked;
+        }
+      }
       if (!known.ability) old.ability = old.baseAbility = Dex.toID(set.ability);
       old.happiness = 255;
       const stats = copy.spreadModify(old.species.baseStats, set);
@@ -202,32 +219,53 @@ export function makeSandbox(battle, me, reveals, rng, foeRoster, snapshot = null
   } finally {
     copy.destroy();
   }
-  const look = (b, k) => buildView(b, k, SEE_ALL, b.sides.map(rosterOf)[1 - k]);
+  return { newSeed: () => seedOf(rng), ...simulated(template, me, foeView, () => seedOf(rng), true) };
+}
+
+/**
+ * A point in a simulation, to play on from. step() and after() play one choice per side. Use null for a side that has
+ * nothing to choose. They return null if a choice is not legal. Reuse a seed to compare options on the same dice.
+ */
+function simulated(template, me, foeView, newSeed, first = false) {
+  const look = (b, k) => {
+    const view = buildView(b, k, SEE_ALL, b.sides.map(rosterOf)[1 - k]);
+    if (!b.ended) return view;
+    const won = SIDES.indexOf(b.winner);
+    return { ...view, phase: 'over', winner: won < 0 ? 'tie' : won === k ? 'me' : 'foe' };
+  };
+  const play = (myChoice, foeChoice, seed, then) => {
+    const b = Battle.fromJSON(template);
+    try {
+      if (b.ended) return null;
+      b.prng = new PRNG(seed);
+      // The timers are hidden, so the first step guesses them. Later steps keep that guess.
+      if (first) for (const s of b.sides) for (const p of s.pokemon) resampleTimers(p, b.prng);
+      const ok = [[me, myChoice], [1 - me, foeChoice]].every(([k, choice]) => choice == null || b.sides[k].choose(choice));
+      if (!ok || !b.allChoicesDone()) return null;
+      b.commitChoices();
+      return then(b);
+    } finally {
+      b.destroy();
+    }
+  };
   return {
-    newSeed: () => seedOf(rng),
     foeView,
-    /** Plays one choice per side and returns my resulting view. Reuse a seed to compare options on the same dice.
-     *  With a policy, both sides then play on for extraTurns before the view is taken. */
-    step(myChoice, foeChoice, seed = seedOf(rng), policy = null, extraTurns = 0) {
-      const b = Battle.fromJSON(template);
-      try {
-        b.prng = new PRNG(seed);
-        for (const s of b.sides) for (const p of s.pokemon) resampleTimers(p, b.prng);
-        const ok = b.sides[me].choose(myChoice) && (foeChoice == null || b.sides[1 - me].choose(foeChoice));
-        if (!ok || !b.allChoicesDone()) return null;
+    /** Returns my view after the choices. With a policy, both sides then play on for extraTurns first. */
+    step: (myChoice, foeChoice, seed = newSeed(), policy = null, extraTurns = 0) => play(myChoice, foeChoice, seed, b => {
+      const stop = b.turn + extraTurns;
+      for (let guard = 0; policy && !b.ended && b.turn < stop && guard < 40; guard++) {
+        const views = [0, 1].map(k => b.sides[k].activeRequest?.wait || b.sides[k].isChoiceDone() ? null : look(b, k));
+        views.forEach((v, k) => { if (v && !b.sides[k].choose(v.legal[policy(v)]?.choice ?? 'default')) { b.sides[k].clearChoice(); b.sides[k].autoChoose(); } });
+        if (!b.allChoicesDone()) break;
         b.commitChoices();
-        const stop = b.turn + extraTurns;
-        for (let guard = 0; policy && !b.ended && b.turn < stop && guard < 40; guard++) {
-          const views = [0, 1].map(k => b.sides[k].activeRequest?.wait || b.sides[k].isChoiceDone() ? null : look(b, k));
-          views.forEach((v, k) => { if (v && !b.sides[k].choose(v.legal[policy(v)]?.choice ?? 'default')) { b.sides[k].clearChoice(); b.sides[k].autoChoose(); } });
-          if (!b.allChoicesDone()) break;
-          b.commitChoices();
-        }
-        return look(b, me);
-      } finally {
-        b.destroy();
       }
-    },
+      return look(b, me);
+    }),
+    /** Returns the next point, with my view in `view` and theirs in `foeView`. */
+    after: (myChoice, foeChoice, seed = newSeed()) => play(myChoice, foeChoice, seed, b => {
+      b.log = []; b.inputLog = []; b.messageLog = [];
+      return { view: look(b, me), ...simulated(JSON.stringify(b.toJSON()), me, look(b, 1 - me), newSeed) };
+    }),
   };
 }
 function resampleTimers(p, prng) {
@@ -295,7 +333,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
       try {
         if (view.legal.length > 1) {
           const rng = rngFor(view);
-          index = await bots[me].decide(view, { rng, history: () => (history.update(battle), history.for(me)), log: () => battle.log.slice(), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me], getSnapshot()) });
+          index = await bots[me].decide(view, { rng, history: () => (history.update(battle), history.for(me)), log: () => battle.log.slice(), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng, own) => makeSandbox(battle, me, reveals, r, rosters[1 - me], getSnapshot(), own) });
         }
       } catch (err) {
         if (err?.fatal) throw Object.assign(err, err.crashed && { side: me }); // a crash: abandon the match, and play it again

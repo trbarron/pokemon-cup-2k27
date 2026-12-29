@@ -27,7 +27,7 @@ __all__ = [
     "damage", "accuracy", "effectiveness", "speed", "outspeeds", "best_damage", "likely_moves", "sandbox",
 ]
 
-RULES_VERSION = 2  # the same as in src/pool.js
+RULES_VERSION = 3  # the same as in src/pool.js
 USE_MOVE, SWITCH, PICK_TEAM, STRUGGLE = 0, 1, 2, 3
 
 
@@ -123,24 +123,37 @@ class BattleState:
         self.fallback = self.legal_actions[0] if self.legal_actions else None  # what the engine plays if you fail
         self.foe_fallback = d.get("foe_fallback")  # the same for the opponent, or None if it is hidden
         self.history = d.get("history", [])  # empty in simulated states
+        self.winner = d.get("winner")  # "me", "foe" or "tie" when a simulated battle is over, or None
 
     def __repr__(self):
         return f"BattleState(turn {self.turn}, {self.active} v {self.foe_active})"
 
 
 class _Sandbox:
-    """One guess at the hidden information, for look-ahead. See sandbox()."""
+    """One guess at the hidden information, for look-ahead. See sandbox(). state is your view, and
+    foe_state is the view of the other side. Both have legal_actions."""
 
-    def __init__(self, box_id, foe_state):
+    def __init__(self, box_id, state, foe_state):
         self._box = box_id
+        self.state = state
         self.foe_state = foe_state
 
     def step(self, action, foe_action, seed=0, extra_turns=0):
         """Plays one choice per side and returns the BattleState that follows, or None if either
-        choice was illegal. Reuse a seed to compare options on the same dice. With extra_turns
-        (up to 5), Heuristic Hank then plays on for both sides."""
-        d = _call("step", box=self._box, action=list(action), foe=list(foe_action), seed=int(seed), extra=int(extra_turns))
+        choice was illegal. Use None for a side that has no legal_actions. Reuse a seed to compare
+        options on the same dice. With extra_turns (up to 5), Heuristic Hank then plays on for both sides."""
+        d = _call("step", box=self._box, action=_ints(action), foe=_ints(foe_action), seed=int(seed), extra=int(extra_turns))
         return BattleState(d) if d else None
+
+    def after(self, action, foe_action, seed=0):
+        """The same as step(), but returns a new simulator to continue from, or None. You can call
+        after() on the result, to look many turns ahead. The limit is 2000 calls per decision."""
+        d = _call("after", box=self._box, action=_ints(action), foe=_ints(foe_action), seed=int(seed))
+        return _Sandbox(d["box"], BattleState(d["state"]), BattleState(d["foe"])) if d else None
+
+
+def _ints(action):
+    return None if action is None else [int(x) for x in action]  # numpy's integers are not JSON
 
 
 _call = None     # set by worker.py: sends one request to the engine and returns its answer
@@ -308,8 +321,12 @@ def best_damage(attacker, target):
     return max([damage(attacker, target, m) * accuracy(m, attacker._state) for m in likely_moves(attacker)], default=0)
 
 
-def sandbox():
+def sandbox(guess=None):
     """Returns a simulator holding one guess at the opponent's hidden picks, moves, items and stats.
-    It starts from the state passed to move(). Call it again for a different guess (up to 64)."""
-    d = _call("sandbox")
-    return _Sandbox(d["box"], BattleState(d["foe"]))
+    It starts from the state passed to move(). Call it again for a different guess (up to 64).
+
+    guess replaces parts of it: {"Lapras": {"moves": ["surf"], "item": "leftovers", "ability": "Water Absorb",
+    "nature": "Modest", "evs": {"hp": 252, "spa": 252}, "ivs": {"atk": 0}, "brought": True}}. The simulator
+    guesses what you leave out. What the battle has shown always wins."""
+    d = _call("sandbox", guess=guess) if guess else _call("sandbox")
+    return _Sandbox(d["box"], _current, BattleState(d["foe"]))

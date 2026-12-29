@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,6 +54,12 @@ print(json.dumps({
 test('memory and process limits stop a greedy program', options, async () => {
   assert.equal((await raw('x = bytearray(2_000_000_000)\nfor i in range(0, len(x), 4096): x[i] = 1\nprint("got it")')).code, 137);
   assert.match((await raw('import os, time\nn = 0\ntry:\n    while n < 500:\n        if os.fork() == 0: time.sleep(3); os._exit(0)\n        n += 1\nexcept OSError: pass\nprint("made", n)')).out, /made ([0-9]|[1-3][0-9])\n/);
+});
+test('the container has the pinned numpy, with one thread', options, async () => {
+  const version = /^numpy==([\d.]+)/m.exec(readFileSync('docker/requirements.txt', 'utf8'))[1];
+  assert.match((await raw('import os, numpy\nprint("numpy", numpy.__version__, (numpy.ones((300, 300)) @ numpy.ones((300, 300))).sum(), "threads", len(os.listdir("/proc/self/task")))')).out, new RegExp(`numpy ${version.replaceAll('.', '\\.')} 27000000\\.0 threads 1\\n`));
+  const r = await play(file('Num', 'import numpy as np\nclass Num:\n    def move(self, g):\n        return np.random.default_rng().choice(g.legal_actions)\n'));
+  assert.equal(r.stats[0].errors, 0, r.stats[0].lastError);
 });
 test('a bot plays the same match in a container and outside it', options, async () => {
   const clean = r => r.log.filter(l => !l.startsWith('|t:|'));

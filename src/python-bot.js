@@ -2,11 +2,13 @@
 import { spawn } from 'node:child_process';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PRNG } from './dex.js';
+import { readFileSync } from 'node:fs';
+import { Dex, PRNG, gen3 } from './dex.js';
 import { makeScorer } from '../bots/heuristic.js';
 import { containerCommand } from './container.js';
 
 const WORKER = fileURLToPath(new URL('../python/worker.py', import.meta.url));
+const GAME = JSON.parse(readFileSync(new URL('../python/gamedata.json', import.meta.url), 'utf8'));
 const PYTHON = process.env.CUP_PYTHON ?? 'python3';
 export const CLOCK_S = 25; // for a whole game, like a chess clock
 const GRACE_MS = 2000; // a bot that ignores its clock is killed this long after it runs out
@@ -37,31 +39,89 @@ const policy = view => {
   return best;
 };
 
+const MAX_SAVED = 2000; // about 26 KB each
+const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+/** Checks a bot's guess about the opposing Pokemon, using public data only. Returns it in the engine's form. */
+export function checkGuess(guess, view) {
+  const plain = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const no = why => { throw new Error(`guess: ${why}`); };
+  if (!plain(guess)) no('use a dictionary, such as {"Lapras": {"item": "leftovers"}}');
+  const out = {};
+  for (const [name, g] of Object.entries(guess)) {
+    if (!view.foe.some(p => p.species === name)) no(`${name} is not in the opposing squad`);
+    if (!plain(g)) no(`${name} must have a dictionary`);
+    const own = out[name] = {}, data = GAME.species[name];
+    const numbers = (key, max, rest) => {
+      if (!plain(g[key]) || Object.entries(g[key]).some(([k, n]) => !STATS.includes(k) || !Number.isInteger(n) || n < 0 || n > max)) no(`${key} for ${name} must be whole numbers from 0 to ${max}, for ${STATS.join(', ')}`);
+      return Object.fromEntries(STATS.map(k => [k, g[key][k] ?? rest]));
+    };
+    for (const key of Object.keys(g)) {
+      if (g[key] === null) continue; // the same as no guess
+      if (key === 'moves') {
+        if (!Array.isArray(g.moves) || g.moves.length > 4) no(`moves for ${name} must be a list of not more than 4`);
+        const bad = g.moves.find(m => typeof m !== 'string' || !Object.hasOwn(GAME.moves, m) || !data.moves.includes(m.startsWith('hiddenpower') ? 'hiddenpower' : m));
+        if (bad !== undefined) no(`${name} cannot have the move ${bad}`);
+        own.moves = g.moves;
+      } else if (key === 'item') {
+        const item = typeof g.item === 'string' && gen3.items.get(g.item);
+        if (g.item !== '' && !(item && item.exists && item.gen <= 3)) no(`there is no item ${g.item}`);
+        own.item = item ? item.id : '';
+      } else if (key === 'ability') {
+        own.ability = data.abilities.find(a => Dex.toID(a) === Dex.toID(g.ability)) ?? no(`${name} cannot have the ability ${g.ability}`);
+      } else if (key === 'nature') {
+        const nature = gen3.natures.get(g.nature);
+        if (!nature.exists) no(`there is no nature ${g.nature}`);
+        own.nature = nature.name;
+      } else if (key === 'evs') {
+        own.evs = numbers('evs', 255, 0);
+        if (Object.values(own.evs).reduce((a, n) => a + n) > 510) no(`the EVs for ${name} are more than 510`);
+      } else if (key === 'ivs') own.ivs = numbers('ivs', 31, 31);
+      else if (key === 'brought') own.brought = typeof g.brought === 'boolean' ? g.brought : no(`brought for ${name} must be True or False`);
+      else no(`${key} is not one of moves, item, ability, nature, evs, ivs and brought`);
+    }
+  }
+  const picks = view.foe.filter(p => p.brought || (p.brought === null && out[p.species]?.brought)).length;
+  if (picks > 4) no(`${picks} opposing Pokemon cannot be picks`);
+  return out;
+}
+
 /** Answers a bot's look-ahead questions during one decision. */
 class Desk {
-  constructor(view, actions, sandbox) { this.now = view; this.nowActions = actions; this.boxes = []; this.sandbox = sandbox; this.count = 0; }
+  constructor(view, actions, sandbox) { this.now = view; this.nowActions = actions; this.boxes = []; this.guesses = 0; this.sandbox = sandbox; this.count = 0; }
   encode(view, actions = actionsOf(view)) {
     const { legal, ...rest } = view;
     return { ...rest, id: ++this.count, actions };
   }
+  /** Saves a point in a simulation. Returns its number, and the opposing side's view. */
+  save(box, view, actions) {
+    const foeActions = actionsOf(box.foeView);
+    return { box: this.boxes.push({ box, legal: view.legal, actions, foeActions }) - 1, foe: this.encode(box.foeView, foeActions) };
+  }
   answer(q) {
-    if (q.op === 'step') {
+    if (q.op === 'step' || q.op === 'after') {
       const entry = this.boxes[q.box];
       if (!entry) throw new Error('that sandbox is from an earlier decision');
-      const { box, foeActions } = entry;
-      const mine = pickFrom(this.nowActions, q.action), foe = pickFrom(foeActions, q.foe);
-      if (mine === null || foe === null) return null;
-      const seed = new PRNG(`${q.seed >>> 0 & 0xffff},${q.seed >>> 16 & 0xffff},27,2`);
+      const { box, legal, actions, foeActions } = entry;
+      const choose = (from, all, action) => action === null ? null : from[pickFrom(all, action) ?? -1]?.choice;
+      const mine = choose(legal, actions, q.action), foe = choose(box.foeView.legal, foeActions, q.foe);
+      if (mine === undefined || foe === undefined) return null;
+      const prng = new PRNG(`${q.seed >>> 0 & 0xffff},${q.seed >>> 16 & 0xffff},27,2`), seed = [0, 0, 0, 0].map(() => prng.random(0x10000)).join(',');
+      if (q.op === 'after') {
+        if (this.boxes.length - this.guesses >= MAX_SAVED) throw new Error(`no more than ${MAX_SAVED} calls of after() per decision`);
+        const next = box.after(mine, foe, seed);
+        if (!next) return null;
+        const nextActions = actionsOf(next.view);
+        return { ...this.save(next, next.view, nextActions), state: this.encode(next.view, nextActions) };
+      }
       const extra = Math.max(0, Math.min(5, q.extra | 0));
-      const after = box.step(this.now.legal[mine].choice, box.foeView.legal[foe].choice,
-        [0, 0, 0, 0].map(() => seed.random(0x10000)).join(','), extra ? policy : null, extra);
+      const after = box.step(mine, foe, seed, extra ? policy : null, extra);
       return after && this.encode(after);
     }
     if (q.op === 'sandbox') {
-      if (this.boxes.length >= 64) throw new Error('no more than 64 sandboxes per decision');
-      const box = this.sandbox();
-      const foeActions = actionsOf(box.foeView);
-      return { box: this.boxes.push({ box, foeActions }) - 1, foe: this.encode(box.foeView, foeActions) };
+      if (this.guesses >= 64) throw new Error('no more than 64 sandboxes per decision');
+      const box = this.sandbox(undefined, q.guess ? checkGuess(q.guess, this.now) : {});
+      this.guesses++;
+      return this.save(box, this.now, this.nowActions);
     }
     throw new Error(`unknown request ${q.op}`);
   }
@@ -75,7 +135,7 @@ class Worker {
     this.stop = stop;
     this.child = spawn(command, args, {
       stdio: ['pipe', 'pipe', output], // fixed hashing, so sets iterate the same way every time
-      env: { PATH: process.env.PATH, PYTHONHASHSEED: '0', ...(container && Object.fromEntries(['HOME', 'DOCKER_HOST', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]))) },
+      env: { PATH: process.env.PATH, PYTHONHASHSEED: '0', OPENBLAS_NUM_THREADS: '1', ...(!container && process.env.CUP_PACKAGES && { PYTHONPATH: process.env.CUP_PACKAGES }), ...(container && Object.fromEntries(['HOME', 'DOCKER_HOST', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]))) },
     });
     this.waiting = null;
     this.lastLeft = 0;
