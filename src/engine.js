@@ -53,7 +53,8 @@ class Reveals {
         const act = /^(item|ability): (.+)$/.exec(p[3] ?? '');
         if (act) mon[act[1]] = Dex.toID(act[2]);
       }
-      const owner = of ? this.get(of[1], of[2]) : mon;
+      // On -heal, [of] is the attacker that triggered the heal (e.g. Water Absorb, Shell Bell), not the owner.
+      const owner = of && p[1] !== '-heal' ? this.get(of[1], of[2]) : mon;
       const why = /^\[from\] ?(item|ability): (.+)$/.exec(from);
       if (why && p[1] !== '-enditem') owner[why[1]] = Dex.toID(why[2]);
     }
@@ -242,11 +243,11 @@ function resampleTimers(p, prng) {
 }
 
 /** Plays one match. House bots are pure functions of the view. Each bot is { name, decide(view, ctx) }, where decide returns an index into view.legal. */
-export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns = MAX_TURNS, onEvent = null, models = [], replays = [] }) {
+export async function playMatch({ seed, teams, bots, keepLog = false, maxTurns = MAX_TURNS, onEvent = null, replays = [] }) {
   // A bot with open() gets a fresh player for each match, such as a Python process.
   const players = [];
   try {
-    const opened = await Promise.allSettled(bots.map(async (b, i) => b.open ? b.open(i, models[i], replays[i]) : b));
+    const opened = await Promise.allSettled(bots.map(async (b, i) => b.open ? b.open(i, replays[i]) : b));
     for (const r of opened) if (r.status === 'fulfilled') players.push(r.value);
     const failed = opened.find(r => r.status === 'rejected');
     if (failed) throw failed.reason;
@@ -297,7 +298,7 @@ async function runMatch({ seed, teams, bots, keepLog, maxTurns, onEvent }) {
           index = await bots[me].decide(view, { rng, history: () => (history.update(battle), history.for(me)), log: () => battle.log.slice(), foeFallback: () => foeFallback(battle, me, view), sandbox: (r = rng) => makeSandbox(battle, me, reveals, r, rosters[1 - me], getSnapshot()) });
         }
       } catch (err) {
-        if (err?.fatal) throw Object.assign(err, err.crashed && { side: me }); // an outage or a crash: abandon the match, and play it again
+        if (err?.fatal) throw Object.assign(err, err.crashed && { side: me }); // a crash: abandon the match, and play it again
         failed = true; stats[me].errors++; if (err?.timeout) stats[me].timeouts++; stats[me].lastError = String(err?.stack ?? err); }
       const ms = performance.now() - t;
       stats[me].ms += ms;

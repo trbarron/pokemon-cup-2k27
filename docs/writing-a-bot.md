@@ -5,6 +5,8 @@ A bot is one Python file with one class.
 ```python
 import pokemoncup as cup
 
+RULES_VERSION = 2
+
 class MyBot:
     def pick(self, g):
         return [0, 1, 2, 3]
@@ -12,6 +14,8 @@ class MyBot:
     def move(self, g):
         return g.legal_actions[0]
 ```
+
+`RULES_VERSION` is the version of [the rules](../RULES.md#versions) that your bot is for. If the rules change, the check tells you. The current version is in `cup.RULES_VERSION`.
 
 `pick` selects your four Pokémon before the battle. `move` makes each decision in the battle.
 
@@ -238,43 +242,6 @@ class MyBot:
 
 If you need only the events of the game, use `g.history`. The notes do not stay for the next game.
 
-## Model calls
-
-| Call | Calls in each game | Result |
-|---|---|---|
-| `cup.ask_large(prompt, system="", company="anthropic")` | 1 | Text, or `None` |
-| `cup.ask_small(prompt, system="", company="anthropic")` | 3 | Text, or `None` |
-| `cup.ask_jev(prompt, options)` | 5 | `(index, confidence)`, or `None` |
-| `cup.calls_left()` | No limit | All the calls that remain: `{"large": 1, "small": 3, "jev": 5}` |
-| `cup.calls_left("large")` | No limit | The number of large calls that remain |
-
-```python
-options = [str(a) for a in g.legal_actions]
-answer = cup.ask_jev(f"Turn {g.turn}. Me: {g.active}. Foe: {g.foe_active}.", options)
-if answer:
-    return g.legal_actions[answer[0]]
-```
-
-You can select a different company for each call:
-
-| `company` | Large | Small |
-|---|---|---|
-| `"anthropic"` | Claude Sonnet | Claude Haiku |
-| `"openai"` | GPT Sol | GPT Luna |
-| `"google"` | Gemini Helium | Gemini Flash-Lite |
-
-```python
-plan = cup.ask_large("My team is ... What is the best plan?", company="google")
-```
-
-The model sees only the text that you send. The time for an answer does not use your clock.
-
-Your bot must accept `None`. A call gives `None` when no calls remain, when the answer is empty, and when model calls are off. Model calls are off when you use `cup.py`.
-
-To test prompts and size limits without a key, add `--mock-models` to `python3 cup.py check`, `play` or `watch` (or `npm run`).
-
-[The rules](../RULES.md) give the size limits.
-
 ## Example strategy
 
 [`bots/SweeperSue.py`](../bots/SweeperSue.py) is a setup sweeper with about 55 lines of code. Its squad is [`squads/sweeper.txt`](../squads/sweeper.txt). It has four parts, and you can change each of them:
@@ -296,11 +263,11 @@ To test prompts and size limits without a key, add `--mock-models` to `python3 c
 ## Limits
 
 - **Size.** One file, with a maximum size of 512 KB.
-- **Clock.** 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
+- **Clock.** 25 seconds for each game. When the clock is empty, the engine plays the first legal choice for the rest of the game.
 - **Load limit.** A bot file has 5 seconds to load.
 - **Errors.** If your bot has an error or gives an illegal answer, the engine plays the first legal choice for that decision.
 - **Crashes.** The memory limit is 512 MB. If your bot uses more, its process stops, and the game starts again. The third crash loses the game.
-- **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
+- **Python modules.** You can import `math`, `random`, `itertools`, `functools`, `collections`, `heapq`, `bisect`, `statistics`, `operator`, `copy`, `hashlib`, `json`, `re`, `dataclasses`, `enum`, `typing`, `string`, `array`, `decimal` and `fractions`.
 - **Not available.** Files, the network, `time`, `id`, `eval`, `exec` and names such as `__class__`.
 - **Same result each time.** The engine sets the seed for `random`. Your bot cannot read the clock. `g` does not show the clock time of either side. `Pokemon` and `BattleState` do not work in sets. Use `species` as the key. To limit a search, count the steps. 25 seconds is about 10,000 steps.
 

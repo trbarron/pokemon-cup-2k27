@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POOL, SPECIES } from '../src/pool.js';
+import { POOL, RULES, SPECIES } from '../src/pool.js';
 import { readFileSync } from 'node:fs';
 import { PRNG } from '../src/dex.js';
 import { SETS, TEAMS, team, checkTeam, parseSquad } from '../src/sets.js';
@@ -12,6 +12,15 @@ test('pool has 64 unique species, filed under the right generation', () => {
     const num = gen3.species.get(n).num;
     assert.equal(num < 152 ? 1 : num < 252 ? 2 : 3, Number(g), n);
   }
+});
+test('every place that gives the rules version agrees', () => {
+  const { version, date } = RULES, read = p => readFileSync(p, 'utf8'), rules = read('RULES.md');
+  assert.ok(rules.includes(`**Rules version ${version}, ${date}.**`), 'the top of RULES.md');
+  const newest = /^\| \[(\d+)\]\(.*\/rules-v(\d+)\/RULES\.md\) \| ([^|]+) \|/m.exec(rules);
+  assert.deepEqual(newest.slice(1), [String(version), String(version), date], 'the first row of "Versions"');
+  for (const p of ['python/pokemoncup.py', 'docs/writing-a-bot.md', 'bots/StarterStan.py', 'bots/SweeperSue.py']) assert.match(read(p), new RegExp(`^RULES_VERSION = ${version}\\b`, 'm'), p);
+  const poster = read('docs/infographic.html');
+  assert.ok(poster.includes(`Rules version ${version} · ${date}`) && poster.includes(`/tree/rules-v${version}<`), 'run scripts/build-infographic.js');
 });
 test('the pool is in Pokedex order', () => {
   const nums = SPECIES.map(n => gen3.species.get(n).num);

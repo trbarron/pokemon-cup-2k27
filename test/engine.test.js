@@ -228,3 +228,25 @@ test('lazy history() returns identical events whether called every turn or only 
   assert.ok(Array.isArray(lazy) && lazy.length > 0);
   assert.deepEqual(lazy, eager);
 });
+test('heal reveals like Water Absorb and Shell Bell belong to the healed Pokemon, not [of]', async () => {
+  const a = team(['Blastoise', 'Arcanine', 'Raichu', 'Pinsir', 'Nidoqueen', 'Pidgeot']);
+  const b = team(['Quagsire', 'Dewgong', 'Lanturn', 'Meditite', 'Omastar', 'Kangaskhan']);
+  a[0] = { ...a[0], item: 'Mystic Water' };
+  b[0] = { ...b[0], item: 'Shell Bell', ability: 'Water Absorb' };
+  let seenQuag = null, seenBlastoiseFromFoe = null;
+  const spy = { name: 'spy', decide(v) {
+    if (v.phase === 'move' && v.turn === 1) return v.legal.findIndex(o => o.move === 'icebeam');
+    if (v.phase === 'move' && v.turn === 2) return v.legal.findIndex(o => o.move === 'surf');
+    if (v.phase === 'move' && v.turn === 3) seenQuag = v.foe.find(p => p.species === 'Quagsire');
+    return 0;
+  } };
+  const foe = { name: 'foe', decide(v) {
+    if (v.phase === 'move' && v.turn === 3) seenBlastoiseFromFoe = v.foe.find(p => p.species === 'Blastoise');
+    return 0;
+  } };
+  await playMatch({ seed: '1,2,3,4', maxTurns: 4, teams: [a, b], bots: [spy, foe] });
+  assert.equal(seenQuag?.ability, 'waterabsorb');
+  assert.equal(seenQuag?.item, 'shellbell');
+  assert.equal(seenBlastoiseFromFoe?.ability, 'torrent');
+  assert.equal(seenBlastoiseFromFoe?.item, null);
+});

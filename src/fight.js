@@ -2,14 +2,14 @@
 import { damage, effectiveness, speedOf, speedRange } from './calc.js';
 import { gen3 } from './dex.js';
 import { playMatch } from './engine.js';
-import { SPECIES, PICK } from './pool.js';
+import { SPECIES, PICK, RULES } from './pool.js';
 import { SETS, TEAMS, team } from './sets.js';
 import { readLog } from './show/events.js';
 import heuristic from '../bots/heuristic.js';
 import maxdamage from '../bots/maxdamage.js';
 import search from '../bots/search.js';
 
-export { PICK, SPECIES, TEAMS };
+export { PICK, RULES, SPECIES, TEAMS };
 export const BOTS = { maxdamage, heuristic, search };
 
 const moveOf = id => { const m = gen3.moves.get(id); return { id, name: m.name, type: m.type, power: m.basePower, accuracy: m.accuracy === true ? null : m.accuracy, about: m.shortDesc }; };

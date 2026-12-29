@@ -89,17 +89,6 @@ def main():
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     os.dup2(2, 1)
     pokemoncup._call = channel.ask
-
-    def ask_model(kind, **fields):
-        # Waiting for a model doesn't use the bot's time.
-        left, _ = signal.setitimer(signal.ITIMER_REAL, 0)
-        try:
-            return channel.ask("model", kind=kind, **fields)
-        finally:
-            if left:
-                signal.setitimer(signal.ITIMER_REAL, left, 0.05)
-
-    pokemoncup._ask_model = ask_model
     random.seed(0)
     try:
         name, cls = load(path)

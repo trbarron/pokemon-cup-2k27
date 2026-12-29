@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 cup.py check bots/StarterStan.py
-      - run: python3 cup.py check bots/SweeperSue.py squads/sweeper.txt --mock-models
+      - run: python3 cup.py check bots/SweeperSue.py squads/sweeper.txt
       - run: python3 cup.py squad squads/example.txt
   verify:
     runs-on: ubuntu-latest

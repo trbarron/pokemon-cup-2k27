@@ -2,6 +2,8 @@
 
 import pokemoncup as cup
 
+RULES_VERSION = 2
+
 
 class StarterStan:
     def pick(self, g):

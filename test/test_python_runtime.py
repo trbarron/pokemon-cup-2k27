@@ -484,42 +484,18 @@ def test_speed_outspeeds_accuracy_likely_and_best_damage(monkeypatch):
     assert cup.best_damage(no_moves.active, no_moves.foe_active) == 0
 
 
-def test_model_and_sandbox_rpc_wrappers(monkeypatch):
+def test_sandbox_rpc_wrappers(monkeypatch):
     calls = []
-
-    def fake_ask(size, **kwargs):
-        calls.append(("model", size, kwargs))
-        if size == "jev":
-            return {"index": 2, "confidence": 0.85} if kwargs["options"] else None
-        return f"{size}:{kwargs['company']}:{kwargs['prompt']}"
 
     def fake_call(op, **kwargs):
         calls.append(("call", op, kwargs))
-        if op == "calls_left":
-            return 1 if kwargs["kind"] == "large" else {"large": 1, "small": 3, "jev": 5}
         if op == "sandbox":
             return {"box": 3, "foe": _state_dict()}
         if op == "step":
             return _state_dict(turn=2) if kwargs["seed"] >= 0 else None
         raise AssertionError(op)
 
-    monkeypatch.setattr(cup, "_ask_model", fake_ask)
     monkeypatch.setattr(cup, "_call", fake_call)
-
-    assert cup.ask_large("hi") == "large:anthropic:hi"
-    assert cup.ask_large("hi", system="sys", company="google") == "large:google:hi"
-    assert calls[-1] == ("model", "large", {"prompt": "hi", "system": "sys", "company": "google"})
-
-    assert cup.ask_small("sm") == "small:anthropic:sm"
-    assert cup.ask_small("sm", system="s2", company="openai") == "small:openai:sm"
-    assert calls[-1] == ("model", "small", {"prompt": "sm", "system": "s2", "company": "openai"})
-
-    assert cup.ask_jev("pick", ("a", "b", "c")) == (2, 0.85)
-    assert calls[-1] == ("model", "jev", {"prompt": "pick", "options": ["a", "b", "c"]})
-    assert cup.ask_jev("pick", []) is None
-
-    assert cup.calls_left() == {"large": 1, "small": 3, "jev": 5}
-    assert cup.calls_left("large") == 1
 
     box = cup.sandbox()
     assert box._box == 3
@@ -824,9 +800,18 @@ def test_sandbox_hardening_hashing_struggle_and_mixed_signatures(monkeypatch):
         ("typing", "evaluate_forward_ref"),
         ("typing", "get_type_hints"),
         ("hashlib", "io"),
+        ("json", "codecs"),
+        ("json", "decoder"),
+        ("re", "enum"),
+        ("re", "functools"),
     ]:
         proxy = sandbox._public_proxy(mod_name)
         assert not hasattr(proxy, banned), f"{mod_name}.{banned} leaked"
+
+    json_proxy = sandbox._public_proxy("json")
+    assert json_proxy.loads(json_proxy.dumps({"pick": [0, 1, 2, 3]})) == {"pick": [0, 1, 2, 3]}
+    re_proxy = sandbox._public_proxy("re")
+    assert re_proxy.search(r"pick=(\d+)", "pick=42").group(1) == "42"
 
     st = _state()
     assert hash(cup.MOVES["surf"]) == hash(cup.MoveInfo("surf", {"name": "Surf", "type": "Water", "category": "Special", "power": 95, "accuracy": 1, "priority": 0, "pp": 15, "description": ""}))

@@ -1,5 +1,7 @@
 # Pokémon Cup 2k27 rules
 
+**Rules version 2, December 28, 2026.** "Versions" at the end of this page gives the changes.
+
 ## Your entry
 
 An entry has two parts:
@@ -40,35 +42,13 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 - **Legal choices only.** The engine gives a list of legal choices. If a bot has an error or gives an illegal answer, the engine plays the first legal choice for that decision.
 - **Crashes.** A crash is when the process of a bot stops, for example because it uses too much memory. The organizer then plays the game again from the start, with the same random numbers. A bot that crashes three times in one game loses that game.
-- **Clock.** A bot has 25 seconds for each game. The time for a model answer does not count. When the clock is empty, the engine plays the first legal choice for the rest of the game.
+- **Clock.** A bot has 25 seconds for each game. When the clock is empty, the engine plays the first legal choice for the rest of the game.
 - **File size.** The maximum size is 512 KB, in one file.
 - **Python only.** Compiled code and other packages are not available.
-- **Network.** A bot cannot use the network. It can use only the model calls below.
+- **Network.** A bot cannot use the network.
 - **Notes.** A bot can keep notes from turn to turn. The notes do not stay for the next game.
-- **Same result each time.** A game must have the same result when we replay it. The engine sets the seed for `random`. A replay uses the saved model answers.
+- **Same result each time.** A game must have the same result when we replay it. The engine sets the seed for `random`.
 - **Tools.** A bot can use the damage estimates and the simulator. The simulator guesses the hidden data.
-
-## Model calls
-
-Each bot has these calls in each game:
-
-| Size | Calls | Maximum input for each call | Maximum output for each call |
-|---|---|---|---|
-| Large | 1 | 24,000 bytes, about 8,000 tokens | 4,000 tokens. This includes the thinking |
-| Small | 3 | 12,000 bytes, about 4,000 tokens | 2,000 tokens. This includes the thinking |
-| Jev | 5 | 12,000 bytes, about 4,000 tokens | One selection from a maximum of 255 options |
-
-For each large or small call, your bot selects the company:
-
-| Company | Large | Small |
-|---|---|---|
-| Anthropic | Claude Sonnet 5.6 | Claude Haiku 5.5 |
-| OpenAI | GPT-6.2 Sol | GPT-6 Luna |
-| Google | Gemini Helium | Gemini 2.5 Flash-Lite |
-
-If a model is not available on the day of the cup, we use a different model from the same company at the same price.
-
-A call can give no answer. This occurs if the model refuses, if a filter stops the text, or if the thinking uses all the output. The call is still used. Your bot must be able to continue without an answer.
 
 ## Dates
 
@@ -78,3 +58,14 @@ The organizer of the cup can also enter. The last day for the entry of the organ
 
 - Before that date, the organizer publishes the SHA-256 hashes of the bot file and the squad file in this section.
 - After the cup, the organizer publishes the two files. Then each person can make sure that the hashes agree.
+
+## Versions
+
+The version number changes when a change can affect a bot or a squad. The website and the poster show the version.
+
+| Version | Date | Changes |
+|---|---|---|
+| [2](https://github.com/trbarron/pokemon-cup-2k27/blob/rules-v2/RULES.md) | December 28, 2026 | Bots cannot call AI models. The functions `ask_large`, `ask_small`, `ask_jev` and `calls_left` are not available. Bots can import `json` and `re`. A bot sees Water Absorb and Volt Absorb on the correct Pokémon |
+| [1](https://github.com/trbarron/pokemon-cup-2k27/blob/rules-v1/RULES.md) | December 27, 2026 | The first version. Each bot had nine AI model calls in each game |
+
+If your bot is for an earlier version, read the changes and check the bot again. Then change `RULES_VERSION` in your file.
