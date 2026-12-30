@@ -41,7 +41,7 @@ writeFileSync(new URL('../data/scout.json', import.meta.url), JSON.stringify(sco
 
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const rows = SPECIES.map(n => `| ${n} | ${gen3.species.get(n).bst} | [Smogon](https://www.smogon.com/dex/rs/pokemon/${slug(n)}/) | ${SETS[n].moves.join(', ')} |`);
-writeFileSync(new URL('../docs/species-pool.md', import.meta.url), `# Species pool\n\n| Species | Base stat total | Gen 3 entry | Default moves |\n|---|---|---|---|\n${rows.join('\n')}\n`);
+writeFileSync(new URL('../docs/species-pool.md', import.meta.url), `# Mon pool\n\n| Species | Base stat total | Gen 3 entry | Default moves |\n|---|---|---|---|\n${rows.join('\n')}\n`);
 
 // Move and species facts for Python bots.
 const learnset = Object.fromEntries(SPECIES.map(n => {
