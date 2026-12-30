@@ -2,6 +2,8 @@
 
 **Rules version 3, December 29, 2026.** "Versions" at the end of this page gives the changes.
 
+**The rules and the dates are frozen from December 30, 2026.** The cup uses version 3. After this date, we change the rules only to correct an error. If a correction can affect a bot or a squad, we make a new version. The format is not selected. "Cup score" tells you when we select it.
+
 ## Your entry
 
 An entry has two parts:
