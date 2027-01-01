@@ -23,11 +23,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 ## Before the cup starts
 
-### 16. Send the entry of the organizer
-- **Status:** open. **Tyler** does this before the end of January 31, 2027.
-- **Work:** Send the entry through the form. Run `sha256sum` on the bot file and the squad file. Put the two hashes in the "Dates" section of `RULES.md`. Keep the two files, and publish them after the cup.
-- **Files:** `RULES.md`
-
 ### 15. Rehearse the cup again
 - **Status:** open.
 - **Reason:** The last rehearsal was before the clock for each game, `pick` and the new crash rule.
