@@ -21,12 +21,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 **Tyler decides** means that the item needs an answer from Tyler. Do not guess the answer.
 
-## Before we announce the cup
-
-### 14. Announce the cup
-- **Status:** open. The rules and the dates are frozen. **Tyler decides** the date of the announcement.
-- **Work:** Link the page from the homepage of the website, and let search engines index it.
-
 ## Before the cup starts
 
 ### 16. Send the entry of the organizer
