@@ -1,17 +1,15 @@
 # Pokémon Cup 2k27 rules
 
-**Rules version 3, December 29, 2026.** "Versions" at the end of this page gives the changes.
+**The rules and the dates are frozen from December 30, 2026.** The cup uses version 3. After this date, we change the rules only to correct an error. If a correction can affect a bot or a squad, we make a new version. The format is not selected. "Cup score" tells you when we select it.
 
 ## Your entry
 
 An entry has two parts:
 
-- **A squad.** Select six different Pokémon from the [species pool](docs/species-pool.md). Select all the moves, items, abilities, natures and EVs. Send the squad as a Showdown text export. Refer to [the example](squads/example.txt).
+- **A squad.** Select six different Pokémon from the [mon pool](docs/species-pool.md). Select all the moves, items, abilities, natures and EVs. Send the squad as a Showdown text export. Refer to [the example](squads/example.txt).
 - **A bot.** Send one Python file. Refer to [how to write a bot](docs/writing-a-bot.md).
 
 Each person can have one entry. You can replace it until the last day for entries.
-
-You can use a starter squad with your bot. The sets in the species pool are defaults for the house bots. You do not have to use them.
 
 ## Battle rules
 
@@ -20,7 +18,7 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 - A bot sees an opposing pick only when that Pokémon enters the battle.
 - Moves, items, abilities and stats stay hidden until the battle shows them.
 - **Item clause.** Two Pokémon in a squad must not hold the same item.
-- A squad must obey the Gen 3 OU rules of Showdown and our species pool.
+- A squad must obey the Gen 3 OU rules of Showdown and our mon pool.
 - Those rules include Sleep Clause, Freeze Clause and Species Clause.
 - These things are banned: Swagger, Quick Claw, evasion moves and one-hit KO moves.
 - Explosion is legal.
@@ -54,7 +52,7 @@ You can use a starter squad with your bot. The sets in the species pool are defa
 
 The last day for entries is Sunday, February 14, 2027, at 23:59 Mountain Time.
 
-The organizer of the cup can also enter. The last day for the entry of the organizer is two weeks earlier: Sunday, January 31, 2027, at 23:59 Mountain Time. After that, the organizer cannot change it.
+The organizer of the cup can also enter. The last day for the entry of the organizer is two weeks earlier: Sunday, January 31, 2027, at 23:59 Mountain Time.
 
 ## Versions
 

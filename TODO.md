@@ -21,16 +21,6 @@ If you change the pool, the default sets, a house bot or the engine, the trial r
 
 **Tyler decides** means that the item needs an answer from Tyler. Do not guess the answer.
 
-## Before we announce the cup
-
-### 4. Turn on the alerts for the entry form
-- **Status:** in progress: Claude (with Tyler), 2026-12-26. The form is live. The alerts are not.
-- **Work that remains:** Tyler runs `scripts/setup-pokemon-cup-mail.sh` in the website repository, and then we deploy the website again. Then send a test entry and make sure that the alert arrives. Remove the test entry.
-
-### 14. Freeze the rules and announce the cup
-- **Status:** open. Complete item 4 first. **Tyler decides** the date.
-- **Work:** Link the page from the homepage of the website. After this, change the rules only to correct an error.
-
 ## Before the cup starts
 
 ### 15. Rehearse the cup again

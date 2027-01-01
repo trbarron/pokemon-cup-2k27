@@ -1,4 +1,4 @@
-# Species pool
+# Mon pool
 
 | Species | Base stat total | Gen 3 entry | Default moves |
 |---|---|---|---|

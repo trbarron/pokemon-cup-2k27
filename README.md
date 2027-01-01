@@ -6,7 +6,7 @@ This repository has the rules, the match engine, the organizer, the house bots a
 
 | To do this | Read |
 |---|---|
-| Enter the cup | [Poster](docs/infographic.png), [rules](RULES.md), [species pool](docs/species-pool.md), [how to write a bot](docs/writing-a-bot.md) |
+| Enter the cup | [Poster](docs/infographic.png), [rules](RULES.md), [mon pool](docs/species-pool.md), [how to write a bot](docs/writing-a-bot.md) |
 | Run a cup | [How to run a cup](docs/running-a-cup.md) |
 | Change this repository | [Work list](TODO.md), [writing style](docs/style.md), [how we verify the organizer](verify/README.md) |
 | See the test results | [Trial results](docs/trials.md) |
@@ -62,7 +62,7 @@ The same view always gives the same decision.
 
 | Path | Contents |
 |---|---|
-| `src/pool.js`, `src/sets.js` | Species pool, default sets and starter squads |
+| `src/pool.js`, `src/sets.js` | Mon pool, default sets and starter squads |
 | `src/engine.js` | Match engine, views, legal choices and simulator |
 | `src/organizer.js`, `src/cup-player.js`, `scripts/cup.js` | Schedule, results file, standings and the `cup` command |
 | `src/show/` | Makes the page that plays a cup |
